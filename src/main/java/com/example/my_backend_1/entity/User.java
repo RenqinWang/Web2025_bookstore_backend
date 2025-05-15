@@ -4,6 +4,11 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 @Getter
 @Setter
 @Entity
@@ -19,13 +24,13 @@ public class User {
     @Column(nullable = false, length = 64)
     private String name;
 
-    @Column(length = 255, columnDefinition = "VARCHAR(255) DEFAULT 'https://i.postimg.cc/859hN3XF/default-user.jpg'")
+    @Column(length = 512, columnDefinition = "VARCHAR(512) DEFAULT 'https://i.postimg.cc/859hN3XF/default-user.jpg'")
     private String avatar = "https://i.postimg.cc/859hN3XF/default-user.jpg";
 
     @Column(length = 20, columnDefinition = "VARCHAR(20) DEFAULT 'user'")
     private String role = "user";
 
-    @Column(unique = true, nullable = false, length = 64)
+    @Column(unique = true, nullable = false, length = 255)
     private String email;
 
     @Lob
@@ -40,4 +45,12 @@ public class User {
         this.email = email;
     }
 
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Set<CartItem> cartItems = new HashSet<>();
+
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Set<Favorite> favorites = new HashSet<>();
+
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL)
+    private List<Order> orders = new ArrayList<>();
 }

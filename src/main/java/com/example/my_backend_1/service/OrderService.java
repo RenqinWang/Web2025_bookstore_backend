@@ -1,0 +1,26 @@
+package com.example.my_backend_1.service;
+
+import com.example.my_backend_1.dto.OrderDto;
+import com.example.my_backend_1.dto.OrderItemDto;
+import com.example.my_backend_1.dto.OrderRequest;
+import org.springframework.data.domain.Page;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface OrderService {
+    // 创建订单
+    OrderDto createOrder(OrderRequest orderRequest);
+    
+    // 获取当前用户的所有订单
+    Page<OrderDto> getCurrentUserOrders(Integer page, Integer size);
+    
+    // 根据状态获取当前用户的订单
+    Page<OrderDto> getCurrentUserOrdersByStatus(String status, Integer page, Integer size);
+    
+    // 获取订单详情
+    Optional<OrderDto> getOrderById(Integer orderId);
+    
+    // 获取订单的所有订单项
+    List<OrderItemDto> getOrderItems(Integer orderId);
+} 

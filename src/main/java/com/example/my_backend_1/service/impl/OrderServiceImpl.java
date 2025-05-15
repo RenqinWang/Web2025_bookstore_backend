@@ -1,0 +1,233 @@
+package com.example.my_backend_1.service.impl;
+
+import com.example.my_backend_1.dao.*;
+import com.example.my_backend_1.dto.*;
+import com.example.my_backend_1.entity.*;
+import com.example.my_backend_1.service.OrderService;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+public class OrderServiceImpl implements OrderService {
+
+    private final OrderDao orderDao;
+    private final OrderItemDao orderItemDao;
+    private final BookDao bookDao;
+    private final CartItemDao cartItemDao;
+    private final UserDao userDao;
+
+    @Autowired
+    public OrderServiceImpl(OrderDao orderDao, OrderItemDao orderItemDao, 
+                          BookDao bookDao, CartItemDao cartItemDao, UserDao userDao) {
+        this.orderDao = orderDao;
+        this.orderItemDao = orderItemDao;
+        this.bookDao = bookDao;
+        this.cartItemDao = cartItemDao;
+        this.userDao = userDao;
+    }
+
+    @Override
+    @Transactional
+    public OrderDto createOrder(OrderRequest orderRequest) {
+        User currentUser = getCurrentUser();
+        
+        // 验证订单信息
+        if (orderRequest.getItems() == null || orderRequest.getItems().isEmpty()) {
+            throw new RuntimeException("订单项不能为空");
+        }
+        
+        if (orderRequest.getShippingAddress() == null || orderRequest.getShippingAddress().trim().isEmpty()) {
+            throw new RuntimeException("送货地址不能为空");
+        }
+        
+        if (orderRequest.getContactName() == null || orderRequest.getContactName().trim().isEmpty()) {
+            throw new RuntimeException("联系人姓名不能为空");
+        }
+        
+        if (orderRequest.getContactPhone() == null || orderRequest.getContactPhone().trim().isEmpty()) {
+            throw new RuntimeException("联系电话不能为空");
+        }
+        
+        // 创建订单
+        Order order = new Order();
+        order.setUser(currentUser);
+        // TODO 是否需要订单号？
+        //order.setOrderNumber(generateOrderNumber());
+        order.setStatus("待付款");
+        order.setCreatedAt(LocalDateTime.now());
+        order.setShippingAddress(orderRequest.getShippingAddress());
+        order.setContactName(orderRequest.getContactName());
+        order.setContactPhone(orderRequest.getContactPhone());
+        
+        // 计算总金额并创建订单项
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        List<OrderItem> orderItems = new ArrayList<>();
+        
+        for (OrderRequest.OrderItemRequest itemRequest : orderRequest.getItems()) {
+            Book book = bookDao.findById(itemRequest.getBookId())
+                    .orElseThrow(() -> new RuntimeException("图书不存在：" + itemRequest.getBookId()));
+            
+            if (itemRequest.getQuantity() <= 0) {
+                throw new RuntimeException("商品数量必须大于0");
+            }
+            
+            OrderItem orderItem = new OrderItem();
+            orderItem.setOrder(order);
+            orderItem.setBook(book);
+            orderItem.setQuantity(itemRequest.getQuantity());
+            orderItem.setPrice(book.getPrice());
+            
+            BigDecimal subtotal = book.getPrice().multiply(new BigDecimal(itemRequest.getQuantity()));
+            orderItem.setPrice(subtotal);
+            
+            orderItems.add(orderItem);
+            totalAmount = totalAmount.add(subtotal);
+        }
+        
+        order.setTotalAmount(totalAmount);
+        
+        // 保存订单和订单项
+        Order savedOrder = orderDao.save(order);
+        
+        for (OrderItem orderItem : orderItems) {
+            orderItem.setOrder(savedOrder);
+            orderItemDao.save(orderItem);
+        }
+        
+        // 清空购物车（如果是从购物车下单的，可选）
+        // cartItemDao.deleteByUser(currentUser);
+        
+        return convertToDto(savedOrder, orderItems);
+    }
+
+    @Override
+    public Page<OrderDto> getCurrentUserOrders(Integer page, Integer size) {
+        User currentUser = getCurrentUser();
+        PageRequest pageRequest = PageRequest.of(page - 1, size, Sort.by("createdAt").descending());
+        Page<Order> ordersPage = orderDao.findByUser(currentUser, pageRequest);
+        
+        return ordersPage.map(order -> {
+            List<OrderItem> orderItems = orderItemDao.findByOrder(order);
+            return convertToDto(order, orderItems);
+        });
+    }
+
+    @Override
+    public Page<OrderDto> getCurrentUserOrdersByStatus(String status, Integer page, Integer size) {
+        User currentUser = getCurrentUser();
+        PageRequest pageRequest = PageRequest.of(page - 1, size, Sort.by("createdAt").descending());
+        Page<Order> ordersPage = orderDao.findByUserAndStatus(currentUser, status, pageRequest);
+        
+        return ordersPage.map(order -> {
+            List<OrderItem> orderItems = orderItemDao.findByOrder(order);
+            return convertToDto(order, orderItems);
+        });
+    }
+
+    @Override
+    public Optional<OrderDto> getOrderById(Integer orderId) {
+        User currentUser = getCurrentUser();
+        Optional<Order> orderOpt = orderDao.findById(orderId);
+        
+        if (orderOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        
+        Order order = orderOpt.get();
+        
+        // 确保只能查看自己的订单
+        if (!order.getUser().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("无权限查看此订单");
+        }
+        
+        List<OrderItem> orderItems = orderItemDao.findByOrder(order);
+        return Optional.of(convertToDto(order, orderItems));
+    }
+
+    @Override
+    public List<OrderItemDto> getOrderItems(Integer orderId) {
+        User currentUser = getCurrentUser();
+        Optional<Order> orderOpt = orderDao.findById(orderId);
+        
+        if (orderOpt.isEmpty()) {
+            throw new RuntimeException("订单不存在");
+        }
+        
+        Order order = orderOpt.get();
+        
+        // 确保只能查看自己的订单
+        if (!order.getUser().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("无权限查看此订单");
+        }
+        
+        List<OrderItem> orderItems = orderItemDao.findByOrder(order);
+        return orderItems.stream()
+                .map(this::convertOrderItemToDto)
+                .collect(Collectors.toList());
+    }
+    
+    // 辅助方法：生成订单号
+    private String generateOrderNumber() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
+    }
+    
+    // 辅助方法：获取当前登录用户
+    private User getCurrentUser() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        return userDao.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("用户未登录"));
+    }
+    
+    // 辅助方法：将Order实体转换为OrderDto
+    private OrderDto convertToDto(Order order, List<OrderItem> orderItems) {
+        OrderDto orderDto = new OrderDto();
+        BeanUtils.copyProperties(order, orderDto);
+        
+        List<OrderItemDto> orderItemDtos = orderItems.stream()
+                .map(this::convertOrderItemToDto)
+                .collect(Collectors.toList());
+        
+        orderDto.setItems(orderItemDtos);
+        orderDto.setItemsCount(orderItems.stream().mapToInt(OrderItem::getQuantity).sum());
+        
+        return orderDto;
+    }
+    
+    // 辅助方法：将OrderItem实体转换为OrderItemDto
+    private OrderItemDto convertOrderItemToDto(OrderItem orderItem) {
+        OrderItemDto orderItemDto = new OrderItemDto();
+        BeanUtils.copyProperties(orderItem, orderItemDto);
+        
+        // 设置书籍信息
+        if (orderItem.getBook() != null) {
+            BookDto bookDto = new BookDto();
+            BeanUtils.copyProperties(orderItem.getBook(), bookDto);
+            
+            // 设置图书分类
+            if (orderItem.getBook().getCategory() != null) {
+                CategoryDto categoryDto = new CategoryDto();
+                BeanUtils.copyProperties(orderItem.getBook().getCategory(), categoryDto);
+                bookDto.setCategory(categoryDto);
+            }
+            
+            orderItemDto.setBook(bookDto);
+        }
+        
+        return orderItemDto;
+    }
+} 

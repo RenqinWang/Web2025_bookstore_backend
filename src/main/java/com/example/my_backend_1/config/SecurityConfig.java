@@ -19,6 +19,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
+import java.util.Collections;
 
 @Configuration
 @EnableWebSecurity
@@ -48,49 +49,55 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-                // 1. 简化CSRF：直接禁用 (!!生产环境强烈不推荐，仅为最简化演示!!)
-                // 如果你的前端和后端在不同源（例如不同端口），你还需要配置CORS
-                .csrf(AbstractHttpConfigurer::disable) // 禁用CSRF
-                .cors(Customizer.withDefaults()) // 添加CORS默认配置，下面会定义一个Bean
+                // 禁用CSRF
+                .csrf(AbstractHttpConfigurer::disable)
+                .cors(Customizer.withDefaults()) // 添加CORS默认配置
 
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/users/avatars/**").permitAll()
-                        // 如果你使用H2控制台（虽然现在用MySQL，但如果将来切换回来）
-                        // .requestMatchers("/h2-console/**").permitAll()
+                        // 公共访问路径
+                        .requestMatchers("/auth/register", "/auth/login").permitAll()
+                        .requestMatchers("/users/current").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/users/avatars/**").permitAll()
+                        // 允许所有OPTIONS请求，这对CORS预检请求很重要
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated()
                 )
-                // 2. Session管理: 使用默认的基于Cookie的Session
-                .sessionManagement(Customizer.withDefaults()) // 使用默认的Session管理
+                // Session管理
+                .sessionManagement(Customizer.withDefaults())
 
-                // 3. 移除 "记住我" 功能
-                // .rememberMe(...)
-
-                // 4. 登出配置 (保持基本)
+                // 登出配置
                 .logout(logout -> logout
-                        .logoutUrl("/api/auth/logout")
-                        .deleteCookies("JSESSIONID") // 确保删除会话Cookie
+                        .logoutUrl("/auth/logout")
+                        .logoutSuccessHandler((request, response, authentication) -> {
+                            // 自定义登出成功处理，返回JSON响应
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"code\":200,\"message\":\"登出成功\",\"data\":null}");
+                        })
+                        .deleteCookies("JSESSIONID")
                         .invalidateHttpSession(true)
                         .clearAuthentication(true)
                         .permitAll()
                 );
 
-        // 如果使用H2控制台，需要允许frame
-        // http.headers(headers -> headers.frameOptions(frameOptions -> frameOptions.sameOrigin()));
-
         return http.build();
     }
 
-    // 最简单的CORS配置，允许所有来源、所有方法、所有头部 (!!生产环境应更严格!!)
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.asList("http://localhost:8080", "http://127.0.0.1:8080", "http://localhost:5174")); // 假设前端运行在这些端口, 5174是常见的Vite开发端口
+        // 允许所有来源
+        configuration.setAllowedOriginPatterns(Collections.singletonList("*"));
+        // 允许所有HTTP方法
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(Arrays.asList("*")); // 允许所有头部
-        configuration.setAllowCredentials(true); // 允许发送凭证 (如Cookie)
+        // 允许所有头部
+        configuration.setAllowedHeaders(Arrays.asList("*"));
+        // 允许发送凭证
+        configuration.setAllowCredentials(true);
+        // 设置MAX_AGE
+        configuration.setMaxAge(3600L);
+        
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", configuration); // 对所有路径应用此配置
+        source.registerCorsConfiguration("/**", configuration);
         return source;
     }
 }

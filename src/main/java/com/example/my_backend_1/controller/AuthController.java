@@ -58,13 +58,13 @@ public class AuthController {
         }
     }
 
-    @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logout(HttpServletRequest request, HttpServletResponse response) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null) {
-            new SecurityContextLogoutHandler().logout(request, response, auth);
-        }
-        SecurityContextHolder.clearContext();
-        return ResponseEntity.ok(ApiResponse.success("登出成功", null));
-    }
+    // @PostMapping("/logout")
+    // public ResponseEntity<ApiResponse<Void>> logout(HttpServletRequest request, HttpServletResponse response) {
+    //     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+    //     if (auth != null) {
+    //         new SecurityContextLogoutHandler().logout(request, response, auth);
+    //     }
+    //     SecurityContextHolder.clearContext();
+    //     return ResponseEntity.ok(ApiResponse.success("登出成功", null));
+    // }
 }

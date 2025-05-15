@@ -1,14 +1,15 @@
 package com.example.my_backend_1.service;
 
+import com.example.my_backend_1.dao.UserDao;
+import com.example.my_backend_1.dao.UserAuthDao;
 import com.example.my_backend_1.dto.UserDto;
 import com.example.my_backend_1.dto.UserRegistrationDto;
 import com.example.my_backend_1.dto.UserUpdateDto;
 import com.example.my_backend_1.entity.User;
 import com.example.my_backend_1.entity.UserAuth;
-import com.example.my_backend_1.repository.UserAuthRepository;
-import com.example.my_backend_1.repository.UserRepository;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,15 +26,15 @@ import java.util.UUID;
 @Service
 public class UserService {
 
-    private final UserRepository userRepository;
-    private final UserAuthRepository userAuthRepository;
+    private final UserDao userDao;
+    private final UserAuthDao userAuthDao;
     private final PasswordEncoder passwordEncoder;
     private final Path avatarStorageLocation = Paths.get("uploads/avatars").toAbsolutePath().normalize();
 
     @Autowired
-    public UserService(UserRepository userRepository, UserAuthRepository userAuthRepository, PasswordEncoder passwordEncoder) {
-        this.userRepository = userRepository;
-        this.userAuthRepository = userAuthRepository;
+    public UserService(UserDao userDao, UserAuthDao userAuthDao, PasswordEncoder passwordEncoder) {
+        this.userDao = userDao;
+        this.userAuthDao = userAuthDao;
         this.passwordEncoder = passwordEncoder;
         try {
             Files.createDirectories(this.avatarStorageLocation);
@@ -44,10 +45,10 @@ public class UserService {
 
     @Transactional
     public UserDto registerUser(UserRegistrationDto registrationDto) {
-        if (userRepository.existsByUsername(registrationDto.getUsername())) {
+        if (userDao.existsByUsername(registrationDto.getUsername())) {
             throw new RuntimeException("Error: Username is already taken!");
         }
-        if (userRepository.existsByEmail(registrationDto.getEmail())) {
+        if (userDao.existsByEmail(registrationDto.getEmail())) {
             throw new RuntimeException("Error: Email is already in use!");
         }
 
@@ -56,81 +57,103 @@ public class UserService {
         user.setName(registrationDto.getName());
         user.setEmail(registrationDto.getEmail());
         user.setRole("user");
-        User savedUser = userRepository.save(user);
+        User savedUser = userDao.save(user);
 
         UserAuth userAuth = new UserAuth();
         userAuth.setUsername(savedUser.getUsername());
         userAuth.setPassword(passwordEncoder.encode(registrationDto.getPassword()));
         userAuth.setUser(savedUser);
-        userAuthRepository.save(userAuth);
+        userAuthDao.save(userAuth);
 
         return convertToDto(savedUser);
     }
 
     public Optional<UserDto> getUserByUsername(String username) {
-        return userRepository.findByUsername(username).map(this::convertToDto);
+        return userDao.findByUsername(username).map(this::convertToDto);
     }
 
     public Optional<UserDto> getUserById(Integer id) {
-        return userRepository.findById(id).map(this::convertToDto);
+        return userDao.findById(id).map(this::convertToDto);
+    }
+
+    /**
+     * 检查当前用户是否有权限修改指定ID的用户
+     */
+    public boolean canModifyUser(UserDetails userDetails, Integer userId) {
+        // 管理员可以修改任何用户
+        if (userDetails.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))) {
+            return true;
+        }
+        
+        // 普通用户只能修改自己
+        Optional<User> userOpt = userDao.findByUsername(userDetails.getUsername());
+        return userOpt.isPresent() && userOpt.get().getId().equals(userId);
     }
 
     @Transactional
-    public UserDto updateUser(Integer id, UserUpdateDto updateDto, String currentUsername) {
-        User user = userRepository.findById(id)
+    public UserDto updateUser(Integer id, UserUpdateDto updateDto) {
+        User user = userDao.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
-        if (!user.getUsername().equals(currentUsername)) {
-            throw new RuntimeException("Unauthorized to update this user's information.");
+        
+        if (updateDto.getName() != null) {
+            user.setName(updateDto.getName());
         }
-        if (updateDto.getName() != null) user.setName(updateDto.getName());
+        
         if (updateDto.getEmail() != null) {
-            if (!user.getEmail().equals(updateDto.getEmail()) && userRepository.existsByEmail(updateDto.getEmail())) {
+            if (!user.getEmail().equals(updateDto.getEmail()) && userDao.existsByEmail(updateDto.getEmail())) {
                 throw new RuntimeException("Error: Email is already in use!");
             }
             user.setEmail(updateDto.getEmail());
         }
-        if (updateDto.getBio() != null) user.setBio(updateDto.getBio());
-        User updatedUser = userRepository.save(user);
+        
+        if (updateDto.getBio() != null) {
+            user.setBio(updateDto.getBio());
+        }
+        
+        User updatedUser = userDao.save(user);
         return convertToDto(updatedUser);
     }
 
     @Transactional
-    public String updateUserAvatar(Integer id, MultipartFile avatarFile, String currentUsername) throws IOException {
-        User user = userRepository.findById(id)
+    public String uploadAvatar(Integer id, MultipartFile avatarFile) throws IOException {
+        User user = userDao.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
-        if (!user.getUsername().equals(currentUsername)) {
-            throw new RuntimeException("Unauthorized to update this user's avatar.");
+        
+        if (avatarFile.isEmpty()) {
+            throw new RuntimeException("Failed to store empty file.");
         }
-        if (avatarFile.isEmpty()) throw new RuntimeException("Failed to store empty file.");
 
         String originalFileName = avatarFile.getOriginalFilename();
         String fileExtension = "";
         if (originalFileName != null && originalFileName.contains(".")) {
             fileExtension = originalFileName.substring(originalFileName.lastIndexOf("."));
         }
+        
         String uniqueFileName = "user_" + user.getId() + "_" + UUID.randomUUID().toString() + fileExtension;
         Path targetLocation = this.avatarStorageLocation.resolve(uniqueFileName);
         Files.copy(avatarFile.getInputStream(), targetLocation, StandardCopyOption.REPLACE_EXISTING);
+        
         String avatarUrl = "/api/users/avatars/" + uniqueFileName;
         user.setAvatar(avatarUrl);
-        userRepository.save(user);
+        userDao.save(user);
+        
         return avatarUrl;
     }
 
     @Transactional
-    public void changePassword(Integer id, String oldPassword, String newPassword, String currentUsername) {
-        User user = userRepository.findById(id)
+    public void changePassword(Integer id, String oldPassword, String newPassword) {
+        User user = userDao.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
-        if (!user.getUsername().equals(currentUsername)) {
-            throw new RuntimeException("Unauthorized to change this user's password.");
-        }
-        UserAuth userAuth = userAuthRepository.findByUsername(user.getUsername())
+        
+        UserAuth userAuth = userAuthDao.findByUsername(user.getUsername())
                 .orElseThrow(() -> new RuntimeException("User authentication details not found."));
+        
         if (!passwordEncoder.matches(oldPassword, userAuth.getPassword())) {
             throw new RuntimeException("Incorrect old password.");
         }
+        
         userAuth.setPassword(passwordEncoder.encode(newPassword));
-        userAuthRepository.save(userAuth);
+        userAuthDao.save(userAuth);
     }
 
     private UserDto convertToDto(User user) {

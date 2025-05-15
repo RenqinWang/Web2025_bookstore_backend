@@ -17,8 +17,7 @@ public class UserAuth {
     private String password;
 
     @OneToOne
-    @MapsId
-    @JoinColumn(name = "username")
+    @JoinColumn(name = "user_id", referencedColumnName = "id")
     private User user;
 
     public UserAuth() {}

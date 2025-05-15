@@ -1,0 +1,141 @@
+package com.example.my_backend_1.controller;
+
+import com.example.my_backend_1.dto.OrderDto;
+import com.example.my_backend_1.dto.OrderItemDto;
+import com.example.my_backend_1.dto.OrderRequest;
+import com.example.my_backend_1.service.OrderService;
+import com.example.my_backend_1.utils.ResponseUtils;
+import com.example.my_backend_1.utils.ResponseUtils.ApiResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/orders")
+public class OrderController {
+
+    private final OrderService orderService;
+
+    @Autowired
+    public OrderController(OrderService orderService) {
+        this.orderService = orderService;
+    }
+
+    /**
+     * 创建订单
+     * @param orderRequest 订单请求
+     * @return 创建结果响应
+     */
+    @PostMapping
+    public ApiResponse<Map<String, Object>> createOrder(@RequestBody OrderRequest orderRequest) {
+        try {
+            OrderDto createdOrder = orderService.createOrder(orderRequest);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("order_id", createdOrder.getId());
+            response.put("order_number", createdOrder.getOrderNumber());
+            response.put("total_amount", createdOrder.getTotalAmount());
+            response.put("status", createdOrder.getStatus());
+            response.put("created_at", createdOrder.getCreatedAt());
+            
+            return ResponseUtils.success(response, "订单创建成功");
+        } catch (Exception e) {
+            return ResponseUtils.error(e.getMessage());
+        }
+    }
+
+    /**
+     * 获取当前用户的订单列表
+     * @param status 订单状态过滤
+     * @param page 页码，默认1
+     * @param pageSize 每页数量，默认10
+     * @return 订单列表响应
+     */
+    @GetMapping
+    public ApiResponse<Map<String, Object>> getOrders(
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(name = "page_size", defaultValue = "10") Integer pageSize) {
+        
+        Page<OrderDto> ordersPage;
+        
+        if (status != null && !status.trim().isEmpty()) {
+            ordersPage = orderService.getCurrentUserOrdersByStatus(status, page, pageSize);
+        } else {
+            ordersPage = orderService.getCurrentUserOrders(page, pageSize);
+        }
+        
+        Map<String, Object> response = new HashMap<>();
+        response.put("total", ordersPage.getTotalElements());
+        response.put("page", page);
+        response.put("page_size", pageSize);
+        response.put("orders", ordersPage.getContent());
+        
+        return ResponseUtils.success(response, "获取成功");
+    }
+
+    /**
+     * 获取订单详情
+     * @param id 订单ID
+     * @return 订单详情响应
+     */
+    @GetMapping("/{id}")
+    public ApiResponse<Map<String, Object>> getOrderById(@PathVariable Integer id) {
+        try {
+            Optional<OrderDto> orderOpt = orderService.getOrderById(id);
+            
+            if (orderOpt.isEmpty()) {
+                return ResponseUtils.error(404, "订单不存在");
+            }
+            
+            OrderDto order = orderOpt.get();
+            
+            // 构建返回数据
+            Map<String, Object> response = new HashMap<>();
+            response.put("id", order.getId());
+            response.put("order_number", order.getOrderNumber());
+            response.put("status", order.getStatus());
+            response.put("total_amount", order.getTotalAmount());
+            response.put("created_at", order.getCreatedAt());
+            
+            // 收货信息
+            Map<String, String> shippingInfo = new HashMap<>();
+            shippingInfo.put("contact_name", order.getContactName());
+            shippingInfo.put("contact_phone", order.getContactPhone());
+            shippingInfo.put("shipping_address", order.getShippingAddress());
+            response.put("shipping_info", shippingInfo);
+            
+            // 订单项
+            response.put("items", order.getItems());
+            
+            return ResponseUtils.success(response, "获取成功");
+        } catch (AccessDeniedException e) {
+            return ResponseUtils.error(403, e.getMessage());
+        } catch (Exception e) {
+            return ResponseUtils.error(e.getMessage());
+        }
+    }
+
+    /**
+     * 获取订单的所有订单项
+     * @param orderId 订单ID
+     * @return 订单项列表响应
+     */
+    @GetMapping("/{orderId}/items")
+    public ApiResponse<List<OrderItemDto>> getOrderItems(@PathVariable Integer orderId) {
+        try {
+            List<OrderItemDto> orderItems = orderService.getOrderItems(orderId);
+            return ResponseUtils.success(orderItems, "获取成功");
+        } catch (AccessDeniedException e) {
+            return ResponseUtils.error(403, e.getMessage());
+        } catch (Exception e) {
+            return ResponseUtils.error(e.getMessage());
+        }
+    }
+} 

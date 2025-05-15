@@ -4,7 +4,6 @@ import com.example.my_backend_1.entity.User;
 import com.example.my_backend_1.entity.UserAuth;
 import com.example.my_backend_1.repository.UserAuthRepository;
 import com.example.my_backend_1.repository.UserRepository;
-import com.example.my_backend_1.service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +11,8 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 @Component
 public class DataInitializer implements CommandLineRunner {
@@ -33,32 +34,34 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) throws Exception {
-        String adminUSer = "admin";
-        if (!userRepository.findByUsername(adminUSer).isPresent()) {
+        String adminUser = "admin";
+        Optional<User> existingAdminUser = userRepository.findByUsername(adminUser);
+        if (existingAdminUser.isEmpty()) {
             logger.info("Admin user not found. Creating Admin user...");
 
             // 创建User实体
-            User adminUser = new User();
-            adminUser.setUsername(adminUSer);
-            adminUser.setName("admin");
-            adminUser.setEmail("admin@example.com");
-            adminUser.setRole("admin");
-            adminUser.setAvatar("https://i.postimg.cc/FRH8b8zG/default-admin.jpg");
-            adminUser.setBio("你好！");
+            User newAdminUser = new User();
+            newAdminUser.setUsername(adminUser);
+            newAdminUser.setName("admin");
+            newAdminUser.setEmail("admin@example.com");
+            newAdminUser.setRole("admin");
+            newAdminUser.setAvatar("https://i.postimg.cc/FRH8b8zG/default-admin.jpg");
+            newAdminUser.setBio("你好！");
 
-            User savedAdminUser = userRepository.save(adminUser);
+            // 先保存User实体
+            User savedAdminUser = userRepository.save(newAdminUser);
 
-            UserAuth adminUSerAuth = new UserAuth();
-            adminUSerAuth.setUsername(savedAdminUser.getUsername());
-            String adminPassword = passwordEncoder.encode("admin");
-            adminUSerAuth.setPassword(adminPassword);
-            adminUSerAuth.setUser(savedAdminUser);
+            // 创建UserAuth并设置关联的User实体
+            UserAuth adminUserAuth = new UserAuth();
+            adminUserAuth.setUsername(savedAdminUser.getUsername());
+            adminUserAuth.setPassword(passwordEncoder.encode("admin"));
+            adminUserAuth.setUser(savedAdminUser);
 
-            userAuthRepository.save(adminUSerAuth);
-            logger.info("Admin user created.");
-
+            // 保存UserAuth实体
+            userAuthRepository.save(adminUserAuth);
+            logger.info("Admin user created successfully.");
         } else {
-            logger.info("Admin user already exists. Updating Admin user...");
+            logger.info("Admin user already exists.");
         }
     }
 }

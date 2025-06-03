@@ -33,6 +33,7 @@ public class WebConfig implements WebMvcConfigurer {
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**")
                 .allowedOrigins("http://localhost:5173") // 前端地址
+                .allowedOrigins("http://localhost:3000")
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH")
                 .allowCredentials(true) // 允许发送cookie
                 .maxAge(3600); // 预检请求的有效期，单位为秒
@@ -51,6 +52,11 @@ public class WebConfig implements WebMvcConfigurer {
         ObjectMapper mapper = new ObjectMapper();
         // 配置JSON字段采用下划线命名方式，例如book_id而不是bookId
         mapper.setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
+        
+        // 注册Java 8日期时间模块
+        mapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+        // 配置日期时间格式化
+        mapper.disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         
         return new MappingJackson2HttpMessageConverter(mapper);
     }

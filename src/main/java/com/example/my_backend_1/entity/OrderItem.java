@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 @Getter
 @Setter
@@ -36,12 +37,13 @@ public class OrderItem {
     public OrderItem(Book book, Integer quantity, BigDecimal price) {
         this.book = book;
         this.quantity = quantity;
-        this.price = price;
+        this.price = price.divide(new BigDecimal(quantity), 2, RoundingMode.HALF_UP);
     }
 
     // 计算小计金额
     @Transient
     public BigDecimal getSubtotal() {
+        //return price;
         return price.multiply(new BigDecimal(quantity));
     }
 }

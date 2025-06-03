@@ -4,16 +4,21 @@ import com.example.my_backend_1.dto.BookDto;
 import com.example.my_backend_1.service.BookService;
 import com.example.my_backend_1.utils.ResponseUtils;
 import com.example.my_backend_1.utils.ResponseUtils.ApiResponse;
+import com.example.my_backend_1.dto.BookCreateRequest;
+import com.example.my_backend_1.dto.BookUpdateRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
 @RestController
-@RequestMapping("/api/books")
+@RequestMapping("/books")
 public class BookController {
 
     private final BookService bookService;
@@ -76,5 +81,78 @@ public class BookController {
         }
         
         return ResponseUtils.success(bookDtoOpt.get(), "获取成功");
+    }
+
+    // 添加图书（仅管理员）
+    @PostMapping
+    public ApiResponse<BookDto> createBook(@RequestBody BookCreateRequest request) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || authentication.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))) {
+            throw new AccessDeniedException("无权限：仅管理员可操作");
+        }
+        try {
+            BookDto bookDto = new BookDto();
+            bookDto.setTitle(request.getTitle());
+            bookDto.setAuthor(request.getAuthor());
+            bookDto.setPrice(request.getPrice());
+            bookDto.setCoverUrl(request.getCover_url());
+            bookDto.setDescription(request.getDescription());
+            bookDto.setRating(request.getRating());
+            if (request.getCategory_id() != null) {
+                com.example.my_backend_1.dto.CategoryDto categoryDto = new com.example.my_backend_1.dto.CategoryDto();
+                categoryDto.setId(request.getCategory_id());
+                bookDto.setCategory(categoryDto);
+            }
+            BookDto saved = bookService.save(bookDto);
+            return ResponseUtils.success(saved, "添加成功");
+        } catch (Exception e) {
+            return ResponseUtils.error(e.getMessage());
+        }
+    }
+
+    // 修改图书（仅管理员）
+    @PatchMapping("/{id}")
+    public ApiResponse<BookDto> updateBook(@PathVariable Integer id, @RequestBody BookUpdateRequest request) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || authentication.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))) {
+            throw new AccessDeniedException("无权限：仅管理员可操作");
+        }
+        Optional<BookDto> bookOpt = bookService.findById(id);
+        if (bookOpt.isEmpty()) {
+            return ResponseUtils.error(404, "书籍不存在");
+        }
+        BookDto bookDto = bookOpt.get();
+        if (request.getTitle() != null) bookDto.setTitle(request.getTitle());
+        if (request.getAuthor() != null) bookDto.setAuthor(request.getAuthor());
+        if (request.getPrice() != null) bookDto.setPrice(request.getPrice());
+        if (request.getCover_url() != null) bookDto.setCoverUrl(request.getCover_url());
+        if (request.getDescription() != null) bookDto.setDescription(request.getDescription());
+        if (request.getRating() != null) bookDto.setRating(request.getRating());
+        if (request.getCategory_id() != null) {
+            com.example.my_backend_1.dto.CategoryDto categoryDto = new com.example.my_backend_1.dto.CategoryDto();
+            categoryDto.setId(request.getCategory_id());
+            bookDto.setCategory(categoryDto);
+        }
+        try {
+            BookDto updated = bookService.save(bookDto);
+            return ResponseUtils.success(updated, "修改成功");
+        } catch (Exception e) {
+            return ResponseUtils.error(e.getMessage());
+        }
+    }
+
+    // 删除图书（仅管理员）
+    @DeleteMapping("/{id}")
+    public ApiResponse<Object> deleteBook(@PathVariable Integer id) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || authentication.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))) {
+            throw new AccessDeniedException("无权限：仅管理员可操作");
+        }
+        try {
+            bookService.deleteById(id);
+            return ResponseUtils.success("删除成功");
+        } catch (Exception e) {
+            return ResponseUtils.error(e.getMessage());
+        }
     }
 } 

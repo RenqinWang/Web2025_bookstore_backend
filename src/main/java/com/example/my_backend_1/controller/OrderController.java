@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @RestController
-@RequestMapping("/api/orders")
+@RequestMapping("/orders")
 public class OrderController {
 
     private final OrderService orderService;
@@ -132,6 +132,23 @@ public class OrderController {
         try {
             List<OrderItemDto> orderItems = orderService.getOrderItems(orderId);
             return ResponseUtils.success(orderItems, "获取成功");
+        } catch (AccessDeniedException e) {
+            return ResponseUtils.error(403, e.getMessage());
+        } catch (Exception e) {
+            return ResponseUtils.error(e.getMessage());
+        }
+    }
+    
+    /**
+     * 取消订单
+     * @param id 订单ID
+     * @return 取消结果响应
+     */
+    @PostMapping("/{id}/cancel")
+    public ApiResponse<OrderDto> cancelOrder(@PathVariable Integer id) {
+        try {
+            OrderDto canceledOrder = orderService.cancelOrder(id);
+            return ResponseUtils.success(canceledOrder, "订单已取消");
         } catch (AccessDeniedException e) {
             return ResponseUtils.error(403, e.getMessage());
         } catch (Exception e) {

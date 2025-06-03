@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -57,6 +58,7 @@ public class UserService {
         user.setName(registrationDto.getName());
         user.setEmail(registrationDto.getEmail());
         user.setRole("user");
+        user.setStatus("active");
         User savedUser = userDao.save(user);
 
         UserAuth userAuth = new UserAuth();
@@ -154,6 +156,51 @@ public class UserService {
         
         userAuth.setPassword(passwordEncoder.encode(newPassword));
         userAuthDao.save(userAuth);
+    }
+
+    public List<UserDto> getAllUsers() {
+        List<User> users = userDao.findAll();
+        return users.stream().map(this::convertToDto).toList();
+    }
+
+    @Transactional
+    public void deleteUser(Integer id) {
+        userDao.deleteById(id);
+    }
+
+    @Transactional
+    public UserDto adminUpdateUser(Integer id, UserUpdateDto updateDto) {
+        User user = userDao.findById(id)
+                .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
+        if (updateDto.getName() != null) {
+            user.setName(updateDto.getName());
+        }
+        if (updateDto.getEmail() != null) {
+            if (!user.getEmail().equals(updateDto.getEmail()) && userDao.existsByEmail(updateDto.getEmail())) {
+                throw new RuntimeException("Error: Email is already in use!");
+            }
+            user.setEmail(updateDto.getEmail());
+        }
+        if (updateDto.getBio() != null) {
+            user.setBio(updateDto.getBio());
+        }
+        if (updateDto.getRole() != null) {
+            user.setRole(updateDto.getRole());
+        }
+        if (updateDto.getStatus() != null) {
+            user.setStatus(updateDto.getStatus());
+        }
+        User updatedUser = userDao.save(user);
+        return convertToDto(updatedUser);
+    }
+
+    @Transactional
+    public UserDto disableUser(Integer id) {
+        User user = userDao.findById(id)
+                .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
+        user.setStatus("disabled");
+        userDao.save(user);
+        return convertToDto(user);
     }
 
     private UserDto convertToDto(User user) {

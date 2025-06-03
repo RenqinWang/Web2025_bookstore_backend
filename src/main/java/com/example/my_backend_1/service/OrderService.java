@@ -4,6 +4,7 @@ import com.example.my_backend_1.dto.OrderDto;
 import com.example.my_backend_1.dto.OrderItemDto;
 import com.example.my_backend_1.dto.OrderRequest;
 import org.springframework.data.domain.Page;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
 import java.util.Optional;
@@ -23,4 +24,7 @@ public interface OrderService {
     
     // 获取订单的所有订单项
     List<OrderItemDto> getOrderItems(Integer orderId);
+    
+    // 取消订单
+    OrderDto cancelOrder(Integer orderId);
 } 

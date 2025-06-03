@@ -37,6 +37,9 @@ public class User {
     @Column(columnDefinition = "TEXT")
     private String bio;
 
+    @Column(length = 20, columnDefinition = "VARCHAR(20) DEFAULT 'active'")
+    private String status = "active";
+
     public User() {}
 
     public User(String username, String name, String email) {

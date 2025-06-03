@@ -68,7 +68,7 @@ public class OrderServiceImpl implements OrderService {
         order.setUser(currentUser);
         // TODO 是否需要订单号？
         //order.setOrderNumber(generateOrderNumber());
-        order.setStatus("待付款");
+        order.setStatus("待支付");
         order.setCreatedAt(LocalDateTime.now());
         order.setShippingAddress(orderRequest.getShippingAddress());
         order.setContactName(orderRequest.getContactName());
@@ -181,6 +181,31 @@ public class OrderServiceImpl implements OrderService {
                 .collect(Collectors.toList());
     }
     
+    @Override
+    @Transactional
+    public OrderDto cancelOrder(Integer orderId) {
+        User currentUser = getCurrentUser();
+        Order order = orderDao.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("订单不存在"));
+        
+        // 确保只能操作自己的订单
+        if (!order.getUser().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("无权限操作此订单");
+        }
+        
+        // 检查订单状态是否为"待支付"
+        if (!"待支付".equals(order.getStatus())) {
+            throw new RuntimeException("只有待支付状态的订单才能取消");
+        }
+        
+        // 更新订单状态为"已取消"
+        order.setStatus("已取消");
+        order = orderDao.save(order);
+        
+        List<OrderItem> orderItems = orderItemDao.findByOrder(order);
+        return convertToDto(order, orderItems);
+    }
+    
     // 辅助方法：生成订单号
     private String generateOrderNumber() {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
@@ -210,8 +235,12 @@ public class OrderServiceImpl implements OrderService {
     
     // 辅助方法：将OrderItem实体转换为OrderItemDto
     private OrderItemDto convertOrderItemToDto(OrderItem orderItem) {
+        orderItem.setPrice(orderItem.getPrice().divide(new BigDecimal(orderItem.getQuantity())));
+        // 太弱智了 太恶心了 我是傻逼 TODO等我闲下来一定要冲这坨屎
         OrderItemDto orderItemDto = new OrderItemDto();
         BeanUtils.copyProperties(orderItem, orderItemDto);
+
+
         
         // 设置书籍信息
         if (orderItem.getBook() != null) {

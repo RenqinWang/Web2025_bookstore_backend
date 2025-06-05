@@ -27,6 +27,10 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         UserAuth userAuth = userAuthDao.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
         
+//        if (userAuth. != null && userAuth.getStatus().equals("disabled")) {
+//            throw new UsernameNotFoundException("用户已被禁用");
+//        }
+        
         SimpleGrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + userAuth.getUser().getRole().toUpperCase());
         
         return new User(

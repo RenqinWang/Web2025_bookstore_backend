@@ -3,6 +3,7 @@ package com.example.my_backend_1.dao;
 import com.example.my_backend_1.entity.User;
 import java.util.Optional;
 import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface UserDao {
     // 基本CRUD操作

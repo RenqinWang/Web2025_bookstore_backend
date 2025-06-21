@@ -150,6 +150,8 @@ public class BookServiceImpl implements BookService {
         }
         
         bookDto.setFavorite(isFavorite);
+        bookDto.setStock(book.getStock());
+        bookDto.setIsbn(book.getIsbn());
         return bookDto;
     }
     
@@ -163,6 +165,8 @@ public class BookServiceImpl implements BookService {
                     .ifPresent(book::setCategory);
         }
         
+        book.setStock(bookDto.getStock());
+        book.setIsbn(bookDto.getIsbn());
         return book;
     }
 } 

@@ -23,9 +23,6 @@ public class Order {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
-    private BigDecimal totalAmount = BigDecimal.ZERO;
-
     @Column(nullable = false, length = 20)
     private String status = "待支付";
 
@@ -52,8 +49,8 @@ public class Order {
         items.add(item);
         item.setOrder(this);
         // 更新总金额
-        this.totalAmount = this.totalAmount.add(
-                item.getPrice().multiply(new BigDecimal(item.getQuantity())));
+        // this.totalAmount = this.totalAmount.add(
+        //         item.getPrice().multiply(new BigDecimal(item.getQuantity())));
     }
 
     // 移除订单项并更新总金额
@@ -61,7 +58,15 @@ public class Order {
         items.remove(item);
         item.setOrder(null);
         // 更新总金额
-        this.totalAmount = this.totalAmount.subtract(
-                item.getPrice().multiply(new BigDecimal(item.getQuantity())));
+        // this.totalAmount = this.totalAmount.subtract(
+        //         item.getPrice().multiply(new BigDecimal(item.getQuantity())));
+    }
+
+    @Transient
+    public BigDecimal getTotalAmount() {
+        if (items == null) return BigDecimal.ZERO;
+        return items.stream()
+            .map(item -> item.getPrice().multiply(new java.math.BigDecimal(item.getQuantity())))
+            .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
     }
 }

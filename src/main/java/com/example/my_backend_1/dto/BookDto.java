@@ -15,4 +15,6 @@ public class BookDto {
     private BigDecimal rating;
     private CategoryDto category;
     private boolean favorite;
+    private Integer stock;
+    private String isbn;
 } 

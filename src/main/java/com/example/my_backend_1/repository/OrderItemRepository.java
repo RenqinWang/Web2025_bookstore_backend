@@ -18,4 +18,16 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Integer> {
     // 计算订单中的商品总数
     @Query("SELECT SUM(oi.quantity) FROM OrderItem oi WHERE oi.order = :order")
     Integer countItemsQuantityByOrder(@Param("order") Order order);
+
+    // 统计指定时间范围内每本书的销量
+    @Query("SELECT oi.book.id, SUM(oi.quantity) as soldQuantity FROM OrderItem oi WHERE oi.order.createdAt >= :startDate AND oi.order.createdAt <= :endDate GROUP BY oi.book.id ORDER BY soldQuantity DESC")
+    List<Object[]> findBestSellers(@Param("startDate") java.time.LocalDateTime startDate, @Param("endDate") java.time.LocalDateTime endDate);
+
+    // 统计指定用户在时间范围内每本书的购买数量
+    @Query("SELECT oi.book.id, SUM(oi.quantity) as quantity FROM OrderItem oi WHERE oi.order.user.id = :userId AND oi.order.createdAt >= :startDate AND oi.order.createdAt <= :endDate GROUP BY oi.book.id")
+    List<Object[]> findUserBookPurchaseStats(@Param("userId") Integer userId, @Param("startDate") java.time.LocalDateTime startDate, @Param("endDate") java.time.LocalDateTime endDate);
+
+    // 统计指定用户在时间范围内购书总本数和总金额
+    @Query("SELECT SUM(oi.quantity), SUM(oi.price * oi.quantity) FROM OrderItem oi WHERE oi.order.user.id = :userId AND oi.order.createdAt >= :startDate AND oi.order.createdAt <= :endDate")
+    Object[] findUserTotalPurchase(@Param("userId") Integer userId, @Param("startDate") java.time.LocalDateTime startDate, @Param("endDate") java.time.LocalDateTime endDate);
 }

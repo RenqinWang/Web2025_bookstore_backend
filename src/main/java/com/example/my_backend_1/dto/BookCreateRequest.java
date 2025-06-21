@@ -1,4 +1,4 @@
- package com.example.my_backend_1.dto;
+package com.example.my_backend_1.dto;
 
 import lombok.Data;
 import java.math.BigDecimal;
@@ -12,4 +12,6 @@ public class BookCreateRequest {
     private String description; // 可选
     private BigDecimal rating; // 可选
     private Integer category_id;
+    private Integer stock; // 可选
+    private String isbn; // 可选
 }

@@ -12,4 +12,6 @@ public class BookUpdateRequest {
     private String description; // 可选
     private BigDecimal rating; // 可选
     private Integer category_id; // 可选
+    private Integer stock; // 可选
+    private String isbn; // 可选
 } 

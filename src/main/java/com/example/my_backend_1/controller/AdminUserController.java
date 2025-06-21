@@ -43,5 +43,11 @@ public class AdminUserController {
         UserDto user = userService.disableUser(id);
         return ResponseEntity.ok(ApiResponse.success("用户已禁用", user));
     }
+
+    @PostMapping("/{id}/enable")
+    public ResponseEntity<ApiResponse<UserDto>> enableUser(@PathVariable Integer id) {
+        UserDto user = userService.enableUser(id);
+        return ResponseEntity.ok(ApiResponse.success("用户已启用", user));
+    }
 }
 

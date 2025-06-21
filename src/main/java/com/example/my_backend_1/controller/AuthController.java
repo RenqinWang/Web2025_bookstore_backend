@@ -35,6 +35,12 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<UserDto>> login(@RequestBody LoginRequest loginRequest, HttpServletRequest request, HttpServletResponse response) {
+        // 先获取用户信息，检查status
+        UserDto userDto = userService.getUserByUsername(loginRequest.getUsername())
+                .orElseThrow(() -> new RuntimeException("User not found."));
+        if ("disabled".equalsIgnoreCase(userDto.getStatus())) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(403, "用户已被禁用，无法登录"));
+        }
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword())
         );
@@ -43,8 +49,7 @@ public class AuthController {
         SecurityContextHolder.setContext(context);
         securityContextRepository.saveContext(context, request, response); // 保存会话
 
-        UserDto userDto = userService.getUserByUsername(loginRequest.getUsername())
-                .orElseThrow(() -> new RuntimeException("User not found after login."));
+        // 登录成功后返回用户信息
         return ResponseEntity.ok(ApiResponse.success("登录成功", userDto));
     }
 

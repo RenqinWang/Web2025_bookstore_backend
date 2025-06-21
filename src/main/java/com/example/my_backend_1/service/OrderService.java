@@ -6,6 +6,7 @@ import com.example.my_backend_1.dto.OrderRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.security.access.AccessDeniedException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,4 +28,7 @@ public interface OrderService {
     
     // 取消订单
     OrderDto cancelOrder(Integer orderId);
+    
+    // 管理员获取所有订单（支持多种过滤条件）
+    Page<OrderDto> getAllOrders(String status, String bookTitle, LocalDateTime startDate, LocalDateTime endDate, String query, Integer page, Integer pageSize);
 } 

@@ -50,6 +50,12 @@ public class Book {
     @OneToMany(mappedBy = "book")
     private Set<OrderItem> orderItems = new HashSet<>();
 
+    @Column(nullable = false)
+    private Integer stock = 100;
+
+    @Column(length = 32, unique = true)
+    private String isbn;
+
     public Book() {
     }
 }

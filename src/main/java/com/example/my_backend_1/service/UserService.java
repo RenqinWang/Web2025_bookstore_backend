@@ -203,6 +203,15 @@ public class UserService {
         return convertToDto(user);
     }
 
+    @Transactional
+    public UserDto enableUser(Integer id) {
+        User user = userDao.findById(id)
+                .orElseThrow(() -> new RuntimeException("User not found with id: " + id));
+        user.setStatus("active");
+        userDao.save(user);
+        return convertToDto(user);
+    }
+
     private UserDto convertToDto(User user) {
         UserDto userDto = new UserDto();
         BeanUtils.copyProperties(user, userDto);

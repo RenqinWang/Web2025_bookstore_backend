@@ -18,4 +18,12 @@ public class OrderDto {
     private String shippingAddress;
     private List<OrderItemDto> items;
     private Integer itemsCount;
+
+    public BigDecimal getTotalAmount() {
+        return totalAmount;
+    }
+
+    public void setTotalAmount(BigDecimal totalAmount) {
+        this.totalAmount = totalAmount;
+    }
 } 

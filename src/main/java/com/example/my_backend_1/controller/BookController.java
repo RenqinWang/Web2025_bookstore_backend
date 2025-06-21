@@ -103,6 +103,8 @@ public class BookController {
                 categoryDto.setId(request.getCategory_id());
                 bookDto.setCategory(categoryDto);
             }
+            if (request.getStock() != null) bookDto.setStock(request.getStock());
+            if (request.getIsbn() != null) bookDto.setIsbn(request.getIsbn());
             BookDto saved = bookService.save(bookDto);
             return ResponseUtils.success(saved, "添加成功");
         } catch (Exception e) {
@@ -133,6 +135,8 @@ public class BookController {
             categoryDto.setId(request.getCategory_id());
             bookDto.setCategory(categoryDto);
         }
+        if (request.getStock() != null) bookDto.setStock(request.getStock());
+        if (request.getIsbn() != null) bookDto.setIsbn(request.getIsbn());
         try {
             BookDto updated = bookService.save(bookDto);
             return ResponseUtils.success(updated, "修改成功");

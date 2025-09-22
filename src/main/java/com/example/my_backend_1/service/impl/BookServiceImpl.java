@@ -74,7 +74,12 @@ public class BookServiceImpl implements BookService {
 
     @Override
     public void deleteById(Integer id) {
-        bookDao.deleteById(id);
+        bookDao.softDeleteById(id);
+    }
+
+    @Override
+    public void softDeleteById(Integer id) {
+        bookDao.softDeleteById(id);
     }
 
     @Override
@@ -152,6 +157,7 @@ public class BookServiceImpl implements BookService {
         bookDto.setFavorite(isFavorite);
         bookDto.setStock(book.getStock());
         bookDto.setIsbn(book.getIsbn());
+        bookDto.setStatus(book.getStatus().name());
         return bookDto;
     }
     
@@ -167,6 +173,18 @@ public class BookServiceImpl implements BookService {
         
         book.setStock(bookDto.getStock());
         book.setIsbn(bookDto.getIsbn());
+        
+        // 设置status，如果DTO中没有设置则默认为ACTIVE
+        if (bookDto.getStatus() != null) {
+            try {
+                book.setStatus(Book.BookStatus.valueOf(bookDto.getStatus()));
+            } catch (IllegalArgumentException e) {
+                book.setStatus(Book.BookStatus.ACTIVE);
+            }
+        } else {
+            book.setStatus(Book.BookStatus.ACTIVE);
+        }
+        
         return book;
     }
 } 

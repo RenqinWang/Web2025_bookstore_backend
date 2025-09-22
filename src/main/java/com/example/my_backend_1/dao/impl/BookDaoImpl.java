@@ -34,7 +34,7 @@ public class BookDaoImpl implements BookDao {
     
     @Override
     public List<Book> findAll() {
-        return bookRepository.findAll();
+        return bookRepository.findByStatus(Book.BookStatus.ACTIVE, Pageable.unpaged()).getContent();
     }
     
     @Override
@@ -43,17 +43,27 @@ public class BookDaoImpl implements BookDao {
     }
     
     @Override
+    public void softDeleteById(Integer id) {
+        Optional<Book> bookOpt = bookRepository.findById(id);
+        if (bookOpt.isPresent()) {
+            Book book = bookOpt.get();
+            book.setStatus(Book.BookStatus.DISABLED);
+            bookRepository.save(book);
+        }
+    }
+    
+    @Override
     public Page<Book> findAllPaged(Pageable pageable) {
-        return bookRepository.findAll(pageable);
+        return bookRepository.findByStatus(Book.BookStatus.ACTIVE, pageable);
     }
     
     @Override
     public Page<Book> searchBooks(String query, Integer categoryId, Pageable pageable) {
-        return bookRepository.searchBooks(query, categoryId, pageable);
+        return bookRepository.searchBooks(query, categoryId, Book.BookStatus.ACTIVE, pageable);
     }
     
     @Override
     public Page<Book> findByCategory(Category category, Pageable pageable) {
-        return bookRepository.findByCategory(category, pageable);
+        return bookRepository.findByCategoryAndStatus(category, Book.BookStatus.ACTIVE, pageable);
     }
 } 

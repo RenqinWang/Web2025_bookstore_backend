@@ -55,28 +55,31 @@ public class OrderController {
      * @param status 订单状态过滤
      * @param page 页码，默认1
      * @param pageSize 每页数量，默认10
+     * @param query 查询关键字
+     * @param startDate 开始日期
+     * @param endDate 结束日期
      * @return 订单列表响应
      */
     @GetMapping
     public ApiResponse<Map<String, Object>> getOrders(
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "1") Integer page,
-            @RequestParam(name = "page_size", defaultValue = "10") Integer pageSize) {
-        
-        Page<OrderDto> ordersPage;
-        
-        if (status != null && !status.trim().isEmpty()) {
-            ordersPage = orderService.getCurrentUserOrdersByStatus(status, page, pageSize);
-        } else {
-            ordersPage = orderService.getCurrentUserOrders(page, pageSize);
-        }
-        
+            @RequestParam(name = "page_size", defaultValue = "10") Integer pageSize,
+            @RequestParam(required = false) String query,
+            @RequestParam(name = "start_date", required = false) @org.springframework.format.annotation.DateTimeFormat(pattern = "yyyy-MM-dd") java.time.LocalDate startDate,
+            @RequestParam(name = "end_date", required = false) @org.springframework.format.annotation.DateTimeFormat(pattern = "yyyy-MM-dd") java.time.LocalDate endDate
+    ) {
+        java.time.LocalDateTime startDateTime = startDate == null ? null : startDate.atStartOfDay();
+        java.time.LocalDateTime endDateTime = endDate == null ? null : endDate.atTime(java.time.LocalTime.MAX);
+
+        Page<OrderDto> ordersPage = orderService.getCurrentUserOrdersWithFilter(status, query, startDateTime, endDateTime, page, pageSize);
+
         Map<String, Object> response = new HashMap<>();
         response.put("total", ordersPage.getTotalElements());
         response.put("page", page);
         response.put("page_size", pageSize);
         response.put("orders", ordersPage.getContent());
-        
+
         return ResponseUtils.success(response, "获取成功");
     }
 

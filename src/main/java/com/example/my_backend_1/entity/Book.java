@@ -56,6 +56,14 @@ public class Book {
     @Column(length = 32, unique = true)
     private String isbn;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private BookStatus status = BookStatus.ACTIVE;
+
     public Book() {
+    }
+
+    public enum BookStatus {
+        ACTIVE, DISABLED
     }
 }

@@ -15,12 +15,15 @@ public interface BookDao {
     List<Book> findAll();
     void deleteById(Integer id);
     
-    // 分页查询所有书籍
+    // 软删除：将书籍状态设置为DISABLED
+    void softDeleteById(Integer id);
+    
+    // 分页查询所有active状态的书籍
     Page<Book> findAllPaged(Pageable pageable);
     
-    // 根据标题或作者搜索书籍
+    // 根据标题或作者搜索active状态的书籍
     Page<Book> searchBooks(String query, Integer categoryId, Pageable pageable);
     
-    // 根据分类查询书籍
+    // 根据分类查询active状态的书籍
     Page<Book> findByCategory(Category category, Pageable pageable);
 } 

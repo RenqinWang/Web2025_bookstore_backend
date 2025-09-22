@@ -52,6 +52,11 @@ public class FavoriteServiceImpl implements FavoriteService {
         Book book = bookDao.findById(bookId)
                 .orElseThrow(() -> new RuntimeException("图书不存在"));
         
+        // 检查书籍是否已被删除
+        if (book.getStatus() == Book.BookStatus.DISABLED) {
+            throw new RuntimeException("该图书已下架，无法收藏");
+        }
+        
         // 检查是否已经收藏
         if (favoriteDao.existsByUserAndBook(currentUser, book)) {
             throw new RuntimeException("该图书已在收藏列表中");

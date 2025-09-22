@@ -6,10 +6,7 @@ import com.example.my_backend_1.entity.*;
 import com.example.my_backend_1.service.OrderService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.*;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -80,6 +77,12 @@ public class OrderServiceImpl implements OrderService {
         for (OrderRequest.OrderItemRequest itemRequest : orderRequest.getItems()) {
             Book book = bookDao.findById(itemRequest.getBookId())
                     .orElseThrow(() -> new RuntimeException("图书不存在：" + itemRequest.getBookId()));
+            
+            // 检查书籍是否已被删除
+            if (book.getStatus() == Book.BookStatus.DISABLED) {
+                throw new RuntimeException("图书《" + book.getTitle() + "》已下架，无法订购");
+            }
+            
             if (itemRequest.getQuantity() <= 0) {
                 throw new RuntimeException("商品数量必须大于0");
             }
@@ -251,6 +254,40 @@ public class OrderServiceImpl implements OrderService {
             totalElements);
     }
 
+    @Override
+    public Page<OrderDto> getCurrentUserOrdersWithFilter(String status, String query, LocalDateTime startDate, LocalDateTime endDate, Integer page, Integer pageSize) {
+        User currentUser = getCurrentUser();
+        List<Order> allOrders = orderDao.findByUser(currentUser, Pageable.unpaged()).getContent();
+
+        // 过滤
+        List<Order> filteredOrders = allOrders.stream()
+                .filter(order -> status == null || status.isEmpty() || order.getStatus().equals(status))
+                .filter(order -> startDate == null || !order.getCreatedAt().isBefore(startDate))
+                .filter(order -> endDate == null || !order.getCreatedAt().isAfter(endDate))
+                .filter(order -> query == null || query.isEmpty() ||
+//                        (order.getOrderNumber() != null && order.getOrderNumber().toLowerCase().contains(query.toLowerCase())) ||
+                        (order.getContactName() != null && order.getContactName().toLowerCase().contains(query.toLowerCase())) ||
+                        (order.getContactPhone() != null && order.getContactPhone().contains(query)) ||
+                        orderItemDao.findByOrder(order).stream().anyMatch(item -> item.getBook().getTitle().toLowerCase().contains(query.toLowerCase()))
+                )
+                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
+                .toList();
+
+        // 分页
+        int totalElements = filteredOrders.size();
+        int startIndex = (page - 1) * pageSize;
+        int endIndex = Math.min(startIndex + pageSize, totalElements);
+        List<Order> pageOrders = startIndex < totalElements ? filteredOrders.subList(startIndex, endIndex) : new ArrayList<>();
+
+        List<OrderDto> orderDtos = pageOrders.stream()
+                .map(order -> {
+                    List<OrderItem> orderItems = orderItemDao.findByOrder(order);
+                    return convertToDto(order, orderItems);
+                })
+                .toList();
+
+        return new PageImpl<>(orderDtos, PageRequest.of(page - 1, pageSize), totalElements);
+    }
 
     // 辅助方法：生成订单号
     private String generateOrderNumber() {

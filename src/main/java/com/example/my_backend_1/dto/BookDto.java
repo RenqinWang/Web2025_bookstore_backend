@@ -17,4 +17,5 @@ public class BookDto {
     private boolean favorite;
     private Integer stock;
     private String isbn;
+    private String status;
 } 

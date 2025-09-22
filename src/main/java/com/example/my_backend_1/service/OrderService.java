@@ -31,4 +31,7 @@ public interface OrderService {
     
     // 管理员获取所有订单（支持多种过滤条件）
     Page<OrderDto> getAllOrders(String status, String bookTitle, LocalDateTime startDate, LocalDateTime endDate, String query, Integer page, Integer pageSize);
+
+    // 用户端：多条件获取当前用户订单
+    Page<OrderDto> getCurrentUserOrdersWithFilter(String status, String query, LocalDateTime startDate, LocalDateTime endDate, Integer page, Integer pageSize);
 } 

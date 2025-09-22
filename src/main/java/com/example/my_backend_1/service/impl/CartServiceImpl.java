@@ -62,6 +62,11 @@ public class CartServiceImpl implements CartService {
         Book book = bookDao.findById(bookId)
                 .orElseThrow(() -> new RuntimeException("图书不存在"));
         
+        // 检查书籍是否已被删除
+        if (book.getStatus() == Book.BookStatus.DISABLED) {
+            throw new RuntimeException("该图书已下架，无法添加到购物车");
+        }
+        
         if (quantity <= 0) {
             throw new RuntimeException("商品数量必须大于0");
         }

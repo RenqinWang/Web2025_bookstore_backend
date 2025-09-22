@@ -41,7 +41,7 @@ public class OrderDaoImpl implements OrderDao {
     public Page<Order> findByUser(User user, Pageable pageable) {
         return orderRepository.findByUser(user, pageable);
     }
-    
+
     @Override
     public Page<Order> findByUserAndStatus(User user, String status, Pageable pageable) {
         return orderRepository.findByUserAndStatus(user, status, pageable);

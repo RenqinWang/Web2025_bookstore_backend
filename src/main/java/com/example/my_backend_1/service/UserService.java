@@ -9,6 +9,8 @@ import com.example.my_backend_1.entity.User;
 import com.example.my_backend_1.entity.UserAuth;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Scope;
+import org.springframework.context.annotation.ScopedProxyMode;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -20,17 +22,21 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
+@Scope(value = "session", proxyMode = ScopedProxyMode.TARGET_CLASS)
 public class UserService {
 
     private final UserDao userDao;
     private final UserAuthDao userAuthDao;
     private final PasswordEncoder passwordEncoder;
     private final Path avatarStorageLocation = Paths.get("uploads/avatars").toAbsolutePath().normalize();
+    private Instant startTime;
 
     @Autowired
     public UserService(UserDao userDao, UserAuthDao userAuthDao, PasswordEncoder passwordEncoder) {
@@ -42,6 +48,22 @@ public class UserService {
         } catch (Exception ex) {
             throw new RuntimeException("Could not create avatar storage directory.", ex);
         }
+    }
+
+    @Transactional
+    public void start() {
+        this.startTime = Instant.now();
+        System.out.println("Session timer started at: " + this.startTime);
+    }
+
+    @Transactional
+    public long stop() {
+        if (this.startTime == null) {
+            return 0;
+        }
+        Instant endTime = Instant.now();
+        System.out.println("Session timer ended at: " + endTime);
+        return Duration.between(this.startTime, endTime).getSeconds();
     }
 
     @Transactional

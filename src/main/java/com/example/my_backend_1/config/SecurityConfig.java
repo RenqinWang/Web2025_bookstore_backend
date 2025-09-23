@@ -55,7 +55,7 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(authorize -> authorize
                         // 公共访问路径
-                        .requestMatchers("/auth/register", "/auth/login").permitAll()
+                        .requestMatchers("/auth/register", "/auth/login", "/auth/logout").permitAll()
                         .requestMatchers("/users/current").authenticated()
                         .requestMatchers(HttpMethod.GET, "/users/avatars/**").permitAll()
                         // 允许所有OPTIONS请求，这对CORS预检请求很重要
@@ -63,21 +63,21 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 // Session管理
-                .sessionManagement(Customizer.withDefaults())
+                .sessionManagement(Customizer.withDefaults());
 
                 // 登出配置
-                .logout(logout -> logout
-                        .logoutUrl("/auth/logout")
-                        .logoutSuccessHandler((request, response, authentication) -> {
-                            // 自定义登出成功处理，返回JSON响应
-                            response.setContentType("application/json;charset=UTF-8");
-                            response.getWriter().write("{\"code\":200,\"message\":\"登出成功\",\"data\":null}");
-                        })
-                        .deleteCookies("JSESSIONID")
-                        .invalidateHttpSession(true)
-                        .clearAuthentication(true)
-                        .permitAll()
-                );
+//                .logout(logout -> logout
+//                        .logoutUrl("/auth/logout")
+//                        .logoutSuccessHandler((request, response, authentication) -> {
+//                            // 自定义登出成功处理，返回JSON响应
+//                            response.setContentType("application/json;charset=UTF-8");
+//                            response.getWriter().write("{\"code\":200,\"message\":\"登出成功\",\"data\":null}");
+//                        })
+//                        .deleteCookies("JSESSIONID")
+//                        .invalidateHttpSession(true)
+//                        .clearAuthentication(true)
+//                        .permitAll()
+//                );
 
         return http.build();
     }

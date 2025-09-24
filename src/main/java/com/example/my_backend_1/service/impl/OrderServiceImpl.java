@@ -42,7 +42,13 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public OrderDto createOrder(OrderRequest orderRequest) {
-        User currentUser = getCurrentUser();
+        Optional<User> user = userDao.findByUsername("admin");
+        User currentUser = null;
+        if (user.isPresent()) {
+            currentUser = user.get();
+        }
+
+
 
         // 验证订单信息
         if (orderRequest.getItems() == null || orderRequest.getItems().isEmpty()) {

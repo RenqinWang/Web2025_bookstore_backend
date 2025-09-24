@@ -6,9 +6,20 @@ import com.example.my_backend_1.dto.OrderRequest;
 import com.example.my_backend_1.service.OrderService;
 import com.example.my_backend_1.utils.ResponseUtils;
 import com.example.my_backend_1.utils.ResponseUtils.ApiResponse;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.Data;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.http.converter.StringHttpMessageConverter;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -16,15 +27,25 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+
+
+
 @RestController
 @RequestMapping("/orders")
 public class OrderController {
 
     private final OrderService orderService;
+    private final KafkaTemplate<String, OrderRequest> kafkaTemplate;
+    private final StringHttpMessageConverter stringHttpMessageConverter;
+    private final ObjectMapper objectMapper;
+
 
     @Autowired
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, KafkaTemplate<String, OrderRequest> kafkaTemplate, StringHttpMessageConverter stringHttpMessageConverter, ObjectMapper objectMapper) {
         this.orderService = orderService;
+        this.kafkaTemplate = kafkaTemplate;
+        this.stringHttpMessageConverter = stringHttpMessageConverter;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -33,20 +54,41 @@ public class OrderController {
      * @return 创建结果响应
      */
     @PostMapping
-    public ApiResponse<Map<String, Object>> createOrder(@RequestBody OrderRequest orderRequest) {
+//    public ApiResponse<Map<String, Object>> createOrder(@RequestBody OrderRequest orderRequest) {
+//        try {
+//            OrderDto createdOrder = orderService.createOrder(orderRequest);
+//
+//            Map<String, Object> response = new HashMap<>();
+//            response.put("order_id", createdOrder.getId());
+//            response.put("order_number", createdOrder.getOrderNumber());
+//            response.put("total_amount", createdOrder.getTotalAmount());
+//            response.put("status", createdOrder.getStatus());
+//            response.put("created_at", createdOrder.getCreatedAt());
+//
+//            return ResponseUtils.success(response, "订单创建成功");
+//        } catch (Exception e) {
+//            return ResponseUtils.error(e.getMessage());
+//        }
+//    }
+    public void createOrder(@RequestBody OrderRequest orderRequest) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+
+        kafkaTemplate.send("bookstore", "key", orderRequest);
+        System.out.println("已成功发送信息: " + orderRequest);
+    }
+
+    @KafkaListener(topics = "bookstore", groupId = "group_topic_test")
+    public void topicListener(OrderRequest orderRequest) {
+        System.out.println("Consumer 被调用");
         try {
+
             OrderDto createdOrder = orderService.createOrder(orderRequest);
-            
-            Map<String, Object> response = new HashMap<>();
-            response.put("order_id", createdOrder.getId());
-            response.put("order_number", createdOrder.getOrderNumber());
-            response.put("total_amount", createdOrder.getTotalAmount());
-            response.put("status", createdOrder.getStatus());
-            response.put("created_at", createdOrder.getCreatedAt());
-            
-            return ResponseUtils.success(response, "订单创建成功");
+
+            System.out.println("已成功接收消息: " + createdOrder);
+
         } catch (Exception e) {
-            return ResponseUtils.error(e.getMessage());
+            System.out.println(e.getMessage());
         }
     }
 

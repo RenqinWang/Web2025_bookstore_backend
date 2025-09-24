@@ -96,6 +96,7 @@ public class UserService {
         return userDao.findByUsername(username).map(this::convertToDto);
     }
 
+
     public Optional<UserDto> getUserById(Integer id) {
         return userDao.findById(id).map(this::convertToDto);
     }

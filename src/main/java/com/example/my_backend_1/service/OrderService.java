@@ -5,6 +5,8 @@ import com.example.my_backend_1.dto.OrderItemDto;
 import com.example.my_backend_1.dto.OrderRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -12,6 +14,7 @@ import java.util.Optional;
 
 public interface OrderService {
     // 创建订单
+    @Transactional(propagation = Propagation.REQUIRED)
     OrderDto createOrder(OrderRequest orderRequest);
     
     // 获取当前用户的所有订单

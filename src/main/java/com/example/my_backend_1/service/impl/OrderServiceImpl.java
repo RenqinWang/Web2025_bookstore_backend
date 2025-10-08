@@ -4,6 +4,7 @@ import com.example.my_backend_1.dao.*;
 import com.example.my_backend_1.dto.*;
 import com.example.my_backend_1.entity.*;
 import com.example.my_backend_1.service.OrderService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.*;
@@ -20,6 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class OrderServiceImpl implements OrderService {
 
@@ -110,16 +112,26 @@ public class OrderServiceImpl implements OrderService {
             orderItems.add(orderItem);
         }
         // 保存订单和订单项
-        Order savedOrder = orderDao.save(order);
-        for (OrderItem orderItem : orderItems) {
-            orderItem.setOrder(savedOrder);
-            orderItemDao.save(orderItem);
+        try {
+//            int err = 1/0;
+            Order savedOrder = orderDao.save(order);
+            for (OrderItem orderItem : orderItems) {
+                orderItem.setOrder(savedOrder);
+                orderItemDao.save(orderItem);
+            }
+
+            int err = 1 / 0;
+
+            log.info("正常完成订单的创建");
+
+            // 清空购物车（如果是从购物车下单的，可选）
+            // cartItemDao.deleteByUser(currentUser);
+
+            return convertToDto(savedOrder, orderItems);
+        } catch (RuntimeException e) {
+            log.error("事务发生回滚：" + e.getMessage());
+            throw e;
         }
-
-        // 清空购物车（如果是从购物车下单的，可选）
-        // cartItemDao.deleteByUser(currentUser);
-
-        return convertToDto(savedOrder, orderItems);
     }
 
     @Override

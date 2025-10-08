@@ -20,6 +20,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import com.example.my_backend_1.websocket.SimpleOrderWebSocketHandler;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -38,14 +39,20 @@ public class OrderController {
     private final KafkaTemplate<String, OrderRequest> kafkaTemplate;
     private final StringHttpMessageConverter stringHttpMessageConverter;
     private final ObjectMapper objectMapper;
+    private final SimpleOrderWebSocketHandler simpleOrderWebSocketHandler;
 
 
     @Autowired
-    public OrderController(OrderService orderService, KafkaTemplate<String, OrderRequest> kafkaTemplate, StringHttpMessageConverter stringHttpMessageConverter, ObjectMapper objectMapper) {
+    public OrderController(OrderService orderService,
+                           KafkaTemplate<String, OrderRequest> kafkaTemplate,
+                           StringHttpMessageConverter stringHttpMessageConverter,
+                           ObjectMapper objectMapper,
+                           SimpleOrderWebSocketHandler simpleOrderWebSocketHandler) {
         this.orderService = orderService;
         this.kafkaTemplate = kafkaTemplate;
         this.stringHttpMessageConverter = stringHttpMessageConverter;
         this.objectMapper = objectMapper;
+        this.simpleOrderWebSocketHandler = simpleOrderWebSocketHandler;
     }
 
     /**
@@ -54,44 +61,52 @@ public class OrderController {
      * @return 创建结果响应
      */
     @PostMapping
-    public ApiResponse<Map<String, Object>> createOrder(@RequestBody OrderRequest orderRequest) {
-        try {
-            OrderDto createdOrder = orderService.createOrder(orderRequest);
-
-            Map<String, Object> response = new HashMap<>();
-            response.put("order_id", createdOrder.getId());
-            response.put("order_number", createdOrder.getOrderNumber());
-            response.put("total_amount", createdOrder.getTotalAmount());
-            response.put("status", createdOrder.getStatus());
-            response.put("created_at", createdOrder.getCreatedAt());
-
-            return ResponseUtils.success(response, "订单创建成功");
-        } catch (Exception e) {
-            return ResponseUtils.error(e.getMessage());
-        }
-    }
-
-//    public void createOrder(@RequestBody OrderRequest orderRequest) {
-//        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-//        String username = authentication.getName();
-//
-//        kafkaTemplate.send("bookstore", "key", orderRequest);
-//        System.out.println("已成功发送信息: " + orderRequest);
-//    }
-//
-//    @KafkaListener(topics = "bookstore", groupId = "group_topic_test")
-//    public void topicListener(OrderRequest orderRequest) {
-//        System.out.println("Consumer 被调用");
+//    public ApiResponse<Map<String, Object>> createOrder(@RequestBody OrderRequest orderRequest) {
 //        try {
-//
 //            OrderDto createdOrder = orderService.createOrder(orderRequest);
 //
-//            System.out.println("已成功接收消息: " + createdOrder);
+//            Map<String, Object> response = new HashMap<>();
+//            response.put("order_id", createdOrder.getId());
+//            response.put("order_number", createdOrder.getOrderNumber());
+//            response.put("total_amount", createdOrder.getTotalAmount());
+//            response.put("status", createdOrder.getStatus());
+//            response.put("created_at", createdOrder.getCreatedAt());
 //
+//            return ResponseUtils.success(response, "订单创建成功");
 //        } catch (Exception e) {
-//            System.out.println(e.getMessage());
+//            return ResponseUtils.error(e.getMessage());
 //        }
 //    }
+
+    public void createOrder(@RequestBody OrderRequest orderRequest) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+
+        kafkaTemplate.send("bookstore", "key", orderRequest);
+        System.out.println("已成功发送信息: " + orderRequest);
+    }
+
+    @KafkaListener(topics = "bookstore", groupId = "group_topic_test")
+    public void topicListener(OrderRequest orderRequest) {
+        System.out.println("Consumer 被调用");
+        try {
+
+            OrderDto createdOrder = orderService.createOrder(orderRequest);
+
+            System.out.println("已成功接收消息: " + createdOrder);
+            try {
+                String payload = objectMapper.writeValueAsString(createdOrder);
+                simpleOrderWebSocketHandler.broadcast(payload);
+            } catch (JsonProcessingException e) {
+                // ignore single broadcast failure
+            }
+
+
+
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+        }
+    }
 
     /**
      * 获取当前用户的订单列表

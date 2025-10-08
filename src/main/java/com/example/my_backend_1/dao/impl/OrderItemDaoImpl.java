@@ -25,10 +25,10 @@ public class OrderItemDaoImpl implements OrderItemDao {
     }
     
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-//    @Transactional(propagation = Propagation.REQUIRED)
+//    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRED)
     public OrderItem save(OrderItem orderItem) {
-        int err = 1 / 0;
+//        int err = 1 / 0;
         log.info("正常完成插入订单项");
         return orderItemRepository.save(orderItem);
     }

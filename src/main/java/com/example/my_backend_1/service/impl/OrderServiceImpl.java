@@ -120,7 +120,7 @@ public class OrderServiceImpl implements OrderService {
                 orderItemDao.save(orderItem);
             }
 
-            int err = 1 / 0;
+//            int err = 1 / 0;
 
             log.info("正常完成订单的创建");
 

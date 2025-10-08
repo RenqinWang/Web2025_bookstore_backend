@@ -56,6 +56,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         // 公共访问路径
                         .requestMatchers("/auth/register", "/auth/login", "/auth/logout").permitAll()
+                        .requestMatchers("/ws", "/ws/**", "/api/ws", "/api/ws/**").permitAll()
                         .requestMatchers("/users/current").authenticated()
                         .requestMatchers(HttpMethod.GET, "/users/avatars/**").permitAll()
                         // 允许所有OPTIONS请求，这对CORS预检请求很重要

@@ -78,12 +78,18 @@ public class OrderController {
 //        }
 //    }
 
-    public void createOrder(@RequestBody OrderRequest orderRequest) {
+    public ApiResponse<Map<String, Object>> createOrder(@RequestBody OrderRequest orderRequest) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         String username = authentication.getName();
 
         kafkaTemplate.send("bookstore", "key", orderRequest);
         System.out.println("已成功发送信息: " + orderRequest);
+
+        Map<String, Object> response = new HashMap<>();
+
+        response.put("message", "ok");
+
+        return ResponseUtils.success(response, "订单正在创建");
     }
 
     @KafkaListener(topics = "bookstore", groupId = "group_topic_test")
@@ -96,9 +102,13 @@ public class OrderController {
             System.out.println("已成功接收消息: " + createdOrder);
             try {
                 String payload = objectMapper.writeValueAsString(createdOrder);
-                simpleOrderWebSocketHandler.broadcast(payload);
+                // 定向发送给下单用户
+                if (orderRequest.getUser() != null && !orderRequest.getUser().isEmpty()) {
+                    simpleOrderWebSocketHandler.sendToUser(orderRequest.getUser(), payload);
+                    System.out.println("已成功发送消息");
+                }
             } catch (JsonProcessingException e) {
-                // ignore single broadcast failure
+                // ignore single send failure
             }
 
 

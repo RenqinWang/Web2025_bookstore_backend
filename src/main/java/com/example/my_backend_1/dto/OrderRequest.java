@@ -10,6 +10,7 @@ public class OrderRequest {
     private String shippingAddress;
     private String contactName;
     private String contactPhone;
+    private String user; // 提交订单的用户名（或用户标识）
     
     @Data
     public static class OrderItemRequest {

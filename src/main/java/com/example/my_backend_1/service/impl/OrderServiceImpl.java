@@ -44,7 +44,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public OrderDto createOrder(OrderRequest orderRequest) {
-        Optional<User> user = userDao.findByUsername("admin");
+        Optional<User> user = userDao.findByUsername(orderRequest.getUser().trim());
         User currentUser = null;
         if (user.isPresent()) {
             currentUser = user.get();

@@ -21,6 +21,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import com.example.my_backend_1.websocket.SimpleOrderWebSocketHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -35,6 +37,8 @@ import java.util.Optional;
 @RequestMapping("/orders")
 public class OrderController {
 
+    private static final Logger logger = LoggerFactory.getLogger(OrderController.class);
+    
     private final OrderService orderService;
     private final KafkaTemplate<String, OrderRequest> kafkaTemplate;
     private final StringHttpMessageConverter stringHttpMessageConverter;
@@ -94,27 +98,31 @@ public class OrderController {
 
     @KafkaListener(topics = "bookstore", groupId = "group_topic_test")
     public void topicListener(OrderRequest orderRequest) {
-        System.out.println("Consumer 被调用");
+        logger.info("Kafka消息消费开始 - UserId: {}, ItemsCount: {}", 
+                   orderRequest.getUser(), orderRequest.getItems() != null ? orderRequest.getItems().size() : 0);
+        
         try {
-
             OrderDto createdOrder = orderService.createOrder(orderRequest);
+            logger.info("订单创建成功 - OrderId: {}, OrderNumber: {}, UserId: {}, TotalAmount: {}", 
+                       createdOrder.getId(), createdOrder.getOrderNumber(), orderRequest.getUser(), createdOrder.getTotalAmount());
 
-            System.out.println("已成功接收消息: " + createdOrder);
             try {
                 String payload = objectMapper.writeValueAsString(createdOrder);
                 // 定向发送给下单用户
                 if (orderRequest.getUser() != null && !orderRequest.getUser().isEmpty()) {
+                    logger.info("开始向用户发送WebSocket消息 - UserId: {}, OrderId: {}", 
+                               orderRequest.getUser(), createdOrder.getId());
                     simpleOrderWebSocketHandler.sendToUser(orderRequest.getUser(), payload);
-                    System.out.println("已成功发送消息");
+                } else {
+                    logger.warn("订单创建成功但用户标识为空，无法发送WebSocket通知 - OrderId: {}", createdOrder.getId());
                 }
             } catch (JsonProcessingException e) {
-                // ignore single send failure
+                logger.error("订单序列化失败，无法发送WebSocket消息 - OrderId: {}, Error: {}", 
+                           createdOrder.getId(), e.getMessage());
             }
 
-
-
         } catch (Exception e) {
-            System.out.println(e.getMessage());
+            logger.error("订单创建失败 - UserId: {}, Error: {}", orderRequest.getUser(), e.getMessage(), e);
         }
     }
 

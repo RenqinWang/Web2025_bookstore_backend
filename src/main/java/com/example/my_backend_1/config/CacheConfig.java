@@ -4,7 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CachingConfigurerSupport;
+import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.cache.interceptor.KeyGenerator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
@@ -17,6 +20,8 @@ import java.time.Duration;
 
 @Configuration
 public class CacheConfig extends CachingConfigurerSupport {
+    private static final Logger logger = LoggerFactory.getLogger(CacheConfig.class);
+
 
     @Bean
     public RedisCacheConfiguration redisCacheConfiguration(ObjectMapper objectMapper) {
@@ -51,6 +56,31 @@ public class CacheConfig extends CachingConfigurerSupport {
                 sb.append(":").append(param);
             }
             return sb.toString();
+        };
+    }
+
+    @Override
+    public CacheErrorHandler errorHandler() {
+        return new CacheErrorHandler() {
+            @Override
+            public void handleCacheGetError(RuntimeException exception, org.springframework.cache.Cache cache, Object key) {
+                logger.warn("Redis GET failed for cache={}, key={} -> {}", cache != null ? cache.getName() : "unknown", key, exception.getMessage());
+            }
+
+            @Override
+            public void handleCachePutError(RuntimeException exception, org.springframework.cache.Cache cache, Object key, Object value) {
+                logger.warn("Redis PUT failed for cache={}, key={} -> {}", cache != null ? cache.getName() : "unknown", key, exception.getMessage());
+            }
+
+            @Override
+            public void handleCacheEvictError(RuntimeException exception, org.springframework.cache.Cache cache, Object key) {
+                logger.warn("Redis EVICT failed for cache={}, key={} -> {}", cache != null ? cache.getName() : "unknown", key, exception.getMessage());
+            }
+
+            @Override
+            public void handleCacheClearError(RuntimeException exception, org.springframework.cache.Cache cache) {
+                logger.warn("Redis CLEAR failed for cache={} -> {}", cache != null ? cache.getName() : "unknown", exception.getMessage());
+            }
         };
     }
 }

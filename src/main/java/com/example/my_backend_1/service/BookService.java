@@ -1,6 +1,7 @@
 package com.example.my_backend_1.service;
 
 import com.example.my_backend_1.dto.BookDto;
+import com.example.my_backend_1.dto.BookSummaryDto;
 import com.example.my_backend_1.entity.Book;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,13 +20,13 @@ public interface BookService {
     void softDeleteById(Integer id);
     
     // 分页查询所有active状态的书籍
-    Page<BookDto> findAllPaged(int page, int size);
+    Page<BookSummaryDto> findAllPaged(int page, int size);
     
     // 搜索active状态的书籍
-    Page<BookDto> searchBooks(String query, Integer categoryId, int page, int size);
+    Page<BookSummaryDto> searchBooks(String query, Integer categoryId, int page, int size);
     
     // 根据分类查询active状态的书籍
-    Page<BookDto> findByCategory(Integer categoryId, int page, int size);
+    Page<BookSummaryDto> findByCategory(Integer categoryId, int page, int size);
     
     // 检查书籍是否被指定用户收藏
     boolean isFavoriteByUser(Integer bookId, String username);

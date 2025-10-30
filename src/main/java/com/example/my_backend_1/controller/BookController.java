@@ -1,11 +1,14 @@
 package com.example.my_backend_1.controller;
 
 import com.example.my_backend_1.dto.BookDto;
+import com.example.my_backend_1.dto.BookSummaryDto;
 import com.example.my_backend_1.service.BookService;
 import com.example.my_backend_1.utils.ResponseUtils;
 import com.example.my_backend_1.utils.ResponseUtils.ApiResponse;
 import com.example.my_backend_1.dto.BookCreateRequest;
 import com.example.my_backend_1.dto.BookUpdateRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
@@ -22,6 +25,7 @@ import java.util.Optional;
 public class BookController {
 
     private final BookService bookService;
+    private static final Logger logger = LoggerFactory.getLogger(BookController.class);
 
     @Autowired
     public BookController(BookService bookService) {
@@ -43,7 +47,8 @@ public class BookController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(name = "page_size", defaultValue = "12") int pageSize) {
 
-        Page<BookDto> booksPage;
+        long start = System.currentTimeMillis();
+        Page<BookSummaryDto> booksPage;
         
         // 根据不同的查询条件选择不同的查询方法
         if (query != null && !query.trim().isEmpty()) {
@@ -56,6 +61,8 @@ public class BookController {
             // 查询所有
             booksPage = bookService.findAllPaged(page, pageSize);
         }
+    long duration = System.currentTimeMillis() - start;
+    logger.info("getBooks query={} categoryId={} page={} pageSize={} took {} ms", query, categoryId, page, pageSize, duration);
         
         // 构建响应数据
         Map<String, Object> response = new HashMap<>();

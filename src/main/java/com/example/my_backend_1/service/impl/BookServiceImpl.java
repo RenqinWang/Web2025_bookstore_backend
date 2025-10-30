@@ -6,13 +6,20 @@ import com.example.my_backend_1.dao.FavoriteDao;
 import com.example.my_backend_1.dao.BookInventoryDao;
 import com.example.my_backend_1.dao.UserDao;
 import com.example.my_backend_1.dto.BookDto;
+import com.example.my_backend_1.dto.BookSummaryDto;
+import com.example.my_backend_1.dto.CachedPage;
+import com.example.my_backend_1.dto.CategoryDto;
 import com.example.my_backend_1.entity.Book;
 import com.example.my_backend_1.entity.Category;
 import com.example.my_backend_1.entity.User;
 import com.example.my_backend_1.service.BookService;
 import com.example.my_backend_1.service.cache.BookCacheService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -33,6 +40,7 @@ public class BookServiceImpl implements BookService {
     private final BookInventoryDao bookInventoryDao;
     private final UserDao userDao;
     private final BookCacheService bookCacheService;
+    private static final Logger logger = LoggerFactory.getLogger(BookServiceImpl.class);
 
     @Autowired
     public BookServiceImpl(BookDao bookDao, CategoryDao categoryDao, 
@@ -48,11 +56,13 @@ public class BookServiceImpl implements BookService {
     }
 
     @Override
+    @CacheEvict(value = "book:list", allEntries = true)
     public BookDto save(BookDto bookDto) {
         Book book = convertToEntity(bookDto);
         Book savedBook = bookDao.save(book);
         bookInventoryDao.upsertStock(savedBook, bookDto.getStock());
         bookCacheService.refresh(savedBook);
+        logger.info("图书[id={}]已更新，同时刷新相关缓存以保持数据一致性", savedBook.getId());
         return convertToDto(savedBook, false);
     }
 
@@ -80,38 +90,44 @@ public class BookServiceImpl implements BookService {
     }
 
     @Override
+    @CacheEvict(value = "book:list", allEntries = true)
     public void deleteById(Integer id) {
         bookDao.softDeleteById(id);
         bookCacheService.evict(id);
+        logger.info("图书[id={}]已删除，同时清理相关缓存以保持数据一致性", id);
     }
 
     @Override
+    @CacheEvict(value = "book:list", allEntries = true)
     public void softDeleteById(Integer id) {
         bookDao.softDeleteById(id);
         bookCacheService.evict(id);
+        logger.info("图书[id={}]已软删除，同时清理相关缓存以保持数据一致性", id);
     }
 
     @Override
-    public Page<BookDto> findAllPaged(int page, int size) {
+    @Cacheable(value = "book:list", key = "'page:' + #page + ':size:' + #size", unless = "#result == null || #result.isEmpty()")
+    public Page<BookSummaryDto> findAllPaged(int page, int size) {
         PageRequest pageRequest = PageRequest.of(page - 1, size, Sort.by("id").ascending());
-        Page<Book> bookPage = bookDao.findAllPaged(pageRequest);
-        
-        return bookPage.map(book -> convertToDto(book, false));
+    Page<Book> bookPage = bookDao.findAllPaged(pageRequest);
+
+    List<BookSummaryDto> summaries = bookPage.getContent().stream()
+        .map(this::convertToSummaryDto)
+        .collect(Collectors.toList());
+
+    return new CachedPage<>(summaries, pageRequest, bookPage.getTotalElements());
     }
 
     @Override
-    public Page<BookDto> searchBooks(String query, Integer categoryId, int page, int size) {
+    public Page<BookSummaryDto> searchBooks(String query, Integer categoryId, int page, int size) {
         PageRequest pageRequest = PageRequest.of(page - 1, size);
         Page<Book> bookPage = bookDao.searchBooks(query, categoryId, pageRequest);
         
-        return bookPage.map(book -> {
-            boolean isFavorite = checkFavoriteStatus(book);
-            return convertToDto(book, isFavorite);
-        });
+        return bookPage.map(this::convertToSummaryDto);
     }
 
     @Override
-    public Page<BookDto> findByCategory(Integer categoryId, int page, int size) {
+    public Page<BookSummaryDto> findByCategory(Integer categoryId, int page, int size) {
         Optional<Category> categoryOpt = categoryDao.findById(categoryId);
         if (categoryOpt.isEmpty()) {
             return new PageImpl<>(List.of());
@@ -120,10 +136,7 @@ public class BookServiceImpl implements BookService {
         PageRequest pageRequest = PageRequest.of(page - 1, size);
         Page<Book> bookPage = bookDao.findByCategory(categoryOpt.get(), pageRequest);
         
-        return bookPage.map(book -> {
-            boolean isFavorite = checkFavoriteStatus(book);
-            return convertToDto(book, isFavorite);
-        });
+        return bookPage.map(this::convertToSummaryDto);
     }
 
     @Override
@@ -171,7 +184,7 @@ public class BookServiceImpl implements BookService {
         BeanUtils.copyProperties(book, bookDto);
         
         if (book.getCategory() != null) {
-            com.example.my_backend_1.dto.CategoryDto categoryDto = new com.example.my_backend_1.dto.CategoryDto();
+            CategoryDto categoryDto = new CategoryDto();
             BeanUtils.copyProperties(book.getCategory(), categoryDto);
             bookDto.setCategory(categoryDto);
         }
@@ -188,9 +201,9 @@ public class BookServiceImpl implements BookService {
         Book book = new Book();
         BeanUtils.copyProperties(bookDto, book);
         
-        if (bookDto.getCategory() != null && bookDto.getCategory().getId() != null) {
-            categoryDao.findById(bookDto.getCategory().getId())
-                    .ifPresent(book::setCategory);
+    if (bookDto.getCategory() != null && bookDto.getCategory().getId() != null) {
+        categoryDao.findById(bookDto.getCategory().getId())
+            .ifPresent(book::setCategory);
         }
         
         book.setIsbn(bookDto.getIsbn());
@@ -211,5 +224,19 @@ public class BookServiceImpl implements BookService {
 
     private int resolveStock(Book book) {
         return book.getId() != null ? bookInventoryDao.getStockOrDefault(book.getId()) : 0;
+    }
+
+    private BookSummaryDto convertToSummaryDto(Book book) {
+        BookSummaryDto summaryDto = new BookSummaryDto();
+        BeanUtils.copyProperties(book, summaryDto);
+
+        if (book.getCategory() != null) {
+            CategoryDto categoryDto = new CategoryDto();
+            BeanUtils.copyProperties(book.getCategory(), categoryDto);
+            summaryDto.setCategory(categoryDto);
+        }
+
+        summaryDto.setStatus(book.getStatus() != null ? book.getStatus().name() : null);
+        return summaryDto;
     }
 } 

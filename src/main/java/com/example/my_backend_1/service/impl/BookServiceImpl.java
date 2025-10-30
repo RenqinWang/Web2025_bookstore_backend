@@ -10,6 +10,7 @@ import com.example.my_backend_1.entity.Book;
 import com.example.my_backend_1.entity.Category;
 import com.example.my_backend_1.entity.User;
 import com.example.my_backend_1.service.BookService;
+import com.example.my_backend_1.service.cache.BookCacheService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -31,16 +32,19 @@ public class BookServiceImpl implements BookService {
     private final FavoriteDao favoriteDao;
     private final BookInventoryDao bookInventoryDao;
     private final UserDao userDao;
+    private final BookCacheService bookCacheService;
 
     @Autowired
     public BookServiceImpl(BookDao bookDao, CategoryDao categoryDao, 
                           FavoriteDao favoriteDao, UserDao userDao,
-                          BookInventoryDao bookInventoryDao) {
+                          BookInventoryDao bookInventoryDao,
+                          BookCacheService bookCacheService) {
         this.bookDao = bookDao;
         this.categoryDao = categoryDao;
         this.favoriteDao = favoriteDao;
         this.userDao = userDao;
         this.bookInventoryDao = bookInventoryDao;
+        this.bookCacheService = bookCacheService;
     }
 
     @Override
@@ -48,26 +52,24 @@ public class BookServiceImpl implements BookService {
         Book book = convertToEntity(bookDto);
         Book savedBook = bookDao.save(book);
         bookInventoryDao.upsertStock(savedBook, bookDto.getStock());
+        bookCacheService.refresh(savedBook);
         return convertToDto(savedBook, false);
     }
 
     @Override
     public Optional<BookDto> findById(Integer id) {
-        return bookDao.findById(id)
-                .map(book -> {
-                    boolean isFavorite = false;
-                    // 尝试获取当前登录用户
-                    try {
-                        String username = SecurityContextHolder.getContext().getAuthentication().getName();
-                        Optional<User> currentUser = userDao.findByUsername(username);
-                        if (currentUser.isPresent()) {
-                            isFavorite = favoriteDao.existsByUserAndBook(currentUser.get(), book);
-                        }
-                    } catch (Exception e) {
-                        // 如果获取当前用户失败，不做处理
-                    }
-                    return convertToDto(book, isFavorite);
-                });
+        BookDto cached = bookCacheService.getBookWithoutStock(id);
+        if (cached == null) {
+            return Optional.empty();
+        }
+
+        BookDto response = new BookDto();
+        BeanUtils.copyProperties(cached, response);
+        response.setCategory(cached.getCategory());
+        response.setStatus(cached.getStatus());
+        response.setStock(bookInventoryDao.getStockOrDefault(id));
+        response.setFavorite(resolveFavoriteFlag(id));
+        return Optional.of(response);
     }
 
     @Override
@@ -80,11 +82,13 @@ public class BookServiceImpl implements BookService {
     @Override
     public void deleteById(Integer id) {
         bookDao.softDeleteById(id);
+        bookCacheService.evict(id);
     }
 
     @Override
     public void softDeleteById(Integer id) {
         bookDao.softDeleteById(id);
+        bookCacheService.evict(id);
     }
 
     @Override
@@ -140,10 +144,23 @@ public class BookServiceImpl implements BookService {
             String username = SecurityContextHolder.getContext().getAuthentication().getName();
             Optional<User> currentUser = userDao.findByUsername(username);
             if (currentUser.isPresent()) {
-                return favoriteDao.existsByUserAndBook(currentUser.get(), book);
+                return favoriteDao.existsByUserAndBookId(currentUser.get(), book.getId());
             }
         } catch (Exception e) {
             // 如果获取当前用户失败，不做处理
+        }
+        return false;
+    }
+
+    private boolean resolveFavoriteFlag(Integer bookId) {
+        try {
+            String username = SecurityContextHolder.getContext().getAuthentication().getName();
+            Optional<User> currentUser = userDao.findByUsername(username);
+            if (currentUser.isPresent()) {
+                return favoriteDao.existsByUserAndBookId(currentUser.get(), bookId);
+            }
+        } catch (Exception e) {
+            // 未登录或上下文缺失时忽略
         }
         return false;
     }

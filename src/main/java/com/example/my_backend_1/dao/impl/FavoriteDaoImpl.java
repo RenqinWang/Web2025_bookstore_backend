@@ -51,6 +51,11 @@ public class FavoriteDaoImpl implements FavoriteDao {
     public boolean existsByUserAndBook(User user, Book book) {
         return favoriteRepository.existsByUserAndBook(user, book);
     }
+
+    @Override
+    public boolean existsByUserAndBookId(User user, Integer bookId) {
+        return favoriteRepository.existsByUserAndBook_Id(user, bookId);
+    }
     
     @Override
     public void deleteByUserAndBook(User user, Book book) {

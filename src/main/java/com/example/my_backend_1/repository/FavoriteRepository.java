@@ -21,6 +21,7 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Integer> {
 
     // 检查用户是否收藏了特定书籍
     boolean existsByUserAndBook(User user, Book book);
+    boolean existsByUserAndBook_Id(User user, Integer bookId);
 
     // 删除用户对特定书籍的收藏
     void deleteByUserAndBook(User user, Book book);

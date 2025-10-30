@@ -18,6 +18,7 @@ public interface FavoriteDao {
     Page<Favorite> findByUser(User user, Pageable pageable);
     Optional<Favorite> findByUserAndBook(User user, Book book);
     boolean existsByUserAndBook(User user, Book book);
+    boolean existsByUserAndBookId(User user, Integer bookId);
     
     // 删除收藏
     void deleteByUserAndBook(User user, Book book);

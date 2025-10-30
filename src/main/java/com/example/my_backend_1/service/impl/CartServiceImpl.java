@@ -1,6 +1,7 @@
 package com.example.my_backend_1.service.impl;
 
 import com.example.my_backend_1.dao.BookDao;
+import com.example.my_backend_1.dao.BookInventoryDao;
 import com.example.my_backend_1.dao.CartItemDao;
 import com.example.my_backend_1.dao.UserDao;
 import com.example.my_backend_1.dto.BookDto;
@@ -27,12 +28,15 @@ public class CartServiceImpl implements CartService {
     private final CartItemDao cartItemDao;
     private final BookDao bookDao;
     private final UserDao userDao;
+    private final BookInventoryDao bookInventoryDao;
 
     @Autowired
-    public CartServiceImpl(CartItemDao cartItemDao, BookDao bookDao, UserDao userDao) {
+    public CartServiceImpl(CartItemDao cartItemDao, BookDao bookDao, UserDao userDao,
+                           BookInventoryDao bookInventoryDao) {
         this.cartItemDao = cartItemDao;
         this.bookDao = bookDao;
         this.userDao = userDao;
+        this.bookInventoryDao = bookInventoryDao;
     }
 
     @Override
@@ -177,6 +181,7 @@ public class CartServiceImpl implements CartService {
                 bookDto.setCategory(categoryDto);
             }
             
+            bookDto.setStock(bookInventoryDao.getStockOrDefault(cartItem.getBook().getId()));
             cartItemDto.setBook(bookDto);
         }
         

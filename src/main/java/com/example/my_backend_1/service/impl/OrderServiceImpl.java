@@ -1,6 +1,7 @@
 package com.example.my_backend_1.service.impl;
 
 import com.example.my_backend_1.dao.*;
+import com.example.my_backend_1.dao.BookInventoryDao;
 import com.example.my_backend_1.dto.*;
 import com.example.my_backend_1.entity.*;
 import com.example.my_backend_1.service.OrderService;
@@ -27,16 +28,19 @@ public class OrderServiceImpl implements OrderService {
     private final OrderItemDao orderItemDao;
     private final BookDao bookDao;
     private final CartItemDao cartItemDao;
+    private final BookInventoryDao bookInventoryDao;
     private final UserDao userDao;
 
     @Autowired
     public OrderServiceImpl(OrderDao orderDao, OrderItemDao orderItemDao,
-                            BookDao bookDao, CartItemDao cartItemDao, UserDao userDao) {
+                            BookDao bookDao, CartItemDao cartItemDao, UserDao userDao,
+                            BookInventoryDao bookInventoryDao) {
         this.orderDao = orderDao;
         this.orderItemDao = orderItemDao;
         this.bookDao = bookDao;
         this.cartItemDao = cartItemDao;
         this.userDao = userDao;
+        this.bookInventoryDao = bookInventoryDao;
     }
 
     @Override
@@ -88,13 +92,13 @@ public class OrderServiceImpl implements OrderService {
             }
             
             // 检查库存是否充足
-            if (book.getStock() < itemRequest.getQuantity()) {
-                throw new RuntimeException("图书《" + book.getTitle() + "》库存不足，当前库存：" + book.getStock() + "，需要：" + itemRequest.getQuantity());
+            int currentStock = bookInventoryDao.getStockOrDefault(book.getId());
+            if (currentStock < itemRequest.getQuantity()) {
+                throw new RuntimeException("图书《" + book.getTitle() + "》库存不足，当前库存：" + currentStock + "，需要：" + itemRequest.getQuantity());
             }
             
             // 更新库存
-            book.setStock(book.getStock() - itemRequest.getQuantity());
-            bookDao.save(book);
+            bookInventoryDao.upsertStock(book, currentStock - itemRequest.getQuantity());
             
             OrderItem orderItem = new OrderItem();
             orderItem.setOrder(order);
@@ -203,8 +207,8 @@ public class OrderServiceImpl implements OrderService {
         List<OrderItem> orderItems = orderItemDao.findByOrder(order);
         for (OrderItem orderItem : orderItems) {
             Book book = orderItem.getBook();
-            book.setStock(book.getStock() + orderItem.getQuantity());
-            bookDao.save(book);
+            int restoredStock = bookInventoryDao.getStockOrDefault(book.getId()) + orderItem.getQuantity();
+            bookInventoryDao.upsertStock(book, restoredStock);
         }
 
         // 更新订单状态为"已取消"
@@ -324,6 +328,7 @@ public class OrderServiceImpl implements OrderService {
         if (orderItem.getBook() != null) {
             BookDto bookDto = new BookDto();
             BeanUtils.copyProperties(orderItem.getBook(), bookDto);
+            bookDto.setStock(bookInventoryDao.getStockOrDefault(orderItem.getBook().getId()));
             // 设置图书分类
             if (orderItem.getBook().getCategory() != null) {
                 CategoryDto categoryDto = new CategoryDto();

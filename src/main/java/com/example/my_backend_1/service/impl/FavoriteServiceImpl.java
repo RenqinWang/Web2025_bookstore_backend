@@ -1,6 +1,7 @@
 package com.example.my_backend_1.service.impl;
 
 import com.example.my_backend_1.dao.BookDao;
+import com.example.my_backend_1.dao.BookInventoryDao;
 import com.example.my_backend_1.dao.FavoriteDao;
 import com.example.my_backend_1.dao.UserDao;
 import com.example.my_backend_1.dto.BookDto;
@@ -28,12 +29,15 @@ public class FavoriteServiceImpl implements FavoriteService {
     private final FavoriteDao favoriteDao;
     private final BookDao bookDao;
     private final UserDao userDao;
+    private final BookInventoryDao bookInventoryDao;
 
     @Autowired
-    public FavoriteServiceImpl(FavoriteDao favoriteDao, BookDao bookDao, UserDao userDao) {
+    public FavoriteServiceImpl(FavoriteDao favoriteDao, BookDao bookDao, UserDao userDao,
+                               BookInventoryDao bookInventoryDao) {
         this.favoriteDao = favoriteDao;
         this.bookDao = bookDao;
         this.userDao = userDao;
+        this.bookInventoryDao = bookInventoryDao;
     }
 
     @Override
@@ -130,6 +134,7 @@ public class FavoriteServiceImpl implements FavoriteService {
             
             // 已收藏的图书肯定是收藏状态
             bookDto.setFavorite(true);
+            bookDto.setStock(bookInventoryDao.getStockOrDefault(favorite.getBook().getId()));
             favoriteDto.setBook(bookDto);
         }
         

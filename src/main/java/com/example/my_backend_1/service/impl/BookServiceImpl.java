@@ -3,6 +3,7 @@ package com.example.my_backend_1.service.impl;
 import com.example.my_backend_1.dao.BookDao;
 import com.example.my_backend_1.dao.CategoryDao;
 import com.example.my_backend_1.dao.FavoriteDao;
+import com.example.my_backend_1.dao.BookInventoryDao;
 import com.example.my_backend_1.dao.UserDao;
 import com.example.my_backend_1.dto.BookDto;
 import com.example.my_backend_1.entity.Book;
@@ -28,21 +29,25 @@ public class BookServiceImpl implements BookService {
     private final BookDao bookDao;
     private final CategoryDao categoryDao;
     private final FavoriteDao favoriteDao;
+    private final BookInventoryDao bookInventoryDao;
     private final UserDao userDao;
 
     @Autowired
     public BookServiceImpl(BookDao bookDao, CategoryDao categoryDao, 
-                          FavoriteDao favoriteDao, UserDao userDao) {
+                          FavoriteDao favoriteDao, UserDao userDao,
+                          BookInventoryDao bookInventoryDao) {
         this.bookDao = bookDao;
         this.categoryDao = categoryDao;
         this.favoriteDao = favoriteDao;
         this.userDao = userDao;
+        this.bookInventoryDao = bookInventoryDao;
     }
 
     @Override
     public BookDto save(BookDto bookDto) {
         Book book = convertToEntity(bookDto);
         Book savedBook = bookDao.save(book);
+        bookInventoryDao.upsertStock(savedBook, bookDto.getStock());
         return convertToDto(savedBook, false);
     }
 
@@ -155,7 +160,7 @@ public class BookServiceImpl implements BookService {
         }
         
         bookDto.setFavorite(isFavorite);
-        bookDto.setStock(book.getStock());
+        bookDto.setStock(resolveStock(book));
         bookDto.setIsbn(book.getIsbn());
         bookDto.setStatus(book.getStatus().name());
         return bookDto;
@@ -171,7 +176,6 @@ public class BookServiceImpl implements BookService {
                     .ifPresent(book::setCategory);
         }
         
-        book.setStock(bookDto.getStock());
         book.setIsbn(bookDto.getIsbn());
         
         // 设置status，如果DTO中没有设置则默认为ACTIVE
@@ -186,5 +190,9 @@ public class BookServiceImpl implements BookService {
         }
         
         return book;
+    }
+
+    private int resolveStock(Book book) {
+        return book.getId() != null ? bookInventoryDao.getStockOrDefault(book.getId()) : 0;
     }
 } 

@@ -4,10 +4,12 @@ import com.example.my_backend_1.dao.BookDao;
 import com.example.my_backend_1.dao.CategoryDao;
 import com.example.my_backend_1.dao.FavoriteDao;
 import com.example.my_backend_1.dao.UserDao;
+import com.example.my_backend_1.document.BookContent;
 import com.example.my_backend_1.dto.BookDto;
 import com.example.my_backend_1.entity.Book;
 import com.example.my_backend_1.entity.Category;
 import com.example.my_backend_1.entity.User;
+import com.example.my_backend_1.repository.BookContentRepository;
 import com.example.my_backend_1.service.BookService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,20 +31,24 @@ public class BookServiceImpl implements BookService {
     private final CategoryDao categoryDao;
     private final FavoriteDao favoriteDao;
     private final UserDao userDao;
+    private final BookContentRepository bookContentRepository;
 
     @Autowired
     public BookServiceImpl(BookDao bookDao, CategoryDao categoryDao, 
-                          FavoriteDao favoriteDao, UserDao userDao) {
+                          FavoriteDao favoriteDao, UserDao userDao,
+                          BookContentRepository bookContentRepository) {
         this.bookDao = bookDao;
         this.categoryDao = categoryDao;
         this.favoriteDao = favoriteDao;
         this.userDao = userDao;
+        this.bookContentRepository = bookContentRepository;
     }
 
     @Override
     public BookDto save(BookDto bookDto) {
         Book book = convertToEntity(bookDto);
         Book savedBook = bookDao.save(book);
+        syncBookContent(savedBook, bookDto);
         return convertToDto(savedBook, false);
     }
 
@@ -154,6 +160,8 @@ public class BookServiceImpl implements BookService {
             bookDto.setCategory(categoryDto);
         }
         
+        applyMongoContent(bookDto, book);
+
         bookDto.setFavorite(isFavorite);
         bookDto.setStock(book.getStock());
         bookDto.setIsbn(book.getIsbn());
@@ -186,5 +194,43 @@ public class BookServiceImpl implements BookService {
         }
         
         return book;
+    }
+
+    private void applyMongoContent(BookDto bookDto, Book book) {
+        if (book.getId() == null) {
+            return;
+        }
+
+        bookContentRepository.findByBookId(book.getId())
+                .ifPresent(content -> copyContent(content, bookDto));
+    }
+
+    private void copyContent(BookContent content, BookDto bookDto) {
+        if (content.getCoverUrl() != null) {
+            bookDto.setCoverUrl(content.getCoverUrl());
+        }
+        if (content.getDescription() != null) {
+            bookDto.setDescription(content.getDescription());
+        }
+    }
+
+    private void syncBookContent(Book savedBook, BookDto source) {
+        if (savedBook.getId() == null || source == null) {
+            return;
+        }
+
+        boolean hasCover = source.getCoverUrl() != null && !source.getCoverUrl().isBlank();
+        boolean hasDescription = source.getDescription() != null && !source.getDescription().isBlank();
+
+        if (!hasCover && !hasDescription) {
+            bookContentRepository.deleteByBookId(savedBook.getId());
+            return;
+        }
+
+        BookContent content = bookContentRepository.findByBookId(savedBook.getId())
+                .orElseGet(() -> BookContent.builder().bookId(savedBook.getId()).build());
+        content.setCoverUrl(source.getCoverUrl());
+        content.setDescription(source.getDescription());
+        bookContentRepository.save(content);
     }
 } 

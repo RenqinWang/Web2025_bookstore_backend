@@ -2,6 +2,7 @@ package com.example.my_backend_1.controller;
 
 import com.example.my_backend_1.dto.BookDto;
 import com.example.my_backend_1.service.BookService;
+import com.example.my_backend_1.service.TagGraphService;
 import com.example.my_backend_1.utils.ResponseUtils;
 import com.example.my_backend_1.utils.ResponseUtils.ApiResponse;
 import com.example.my_backend_1.dto.BookCreateRequest;
@@ -12,8 +13,10 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.util.StringUtils;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -22,10 +25,12 @@ import java.util.Optional;
 public class BookController {
 
     private final BookService bookService;
+    private final TagGraphService tagGraphService;
 
     @Autowired
-    public BookController(BookService bookService) {
+    public BookController(BookService bookService, TagGraphService tagGraphService) {
         this.bookService = bookService;
+        this.tagGraphService = tagGraphService;
     }
 
     /**
@@ -81,6 +86,36 @@ public class BookController {
         }
         
         return ResponseUtils.success(bookDtoOpt.get(), "获取成功");
+    }
+
+    /**
+     * 根据 Neo4j 标签图搜索书籍
+     * @param tagName 用户选中的细分标签
+     */
+    @GetMapping("/tags/search")
+    public ApiResponse<Map<String, Object>> getBooksByTag(@RequestParam("tag") String tagName) {
+        if (!StringUtils.hasText(tagName)) {
+            return ResponseUtils.error(400, "标签名称不能为空");
+        }
+
+        String normalizedTag = tagName.trim();
+
+        Optional<TagGraphService.TagSearchResult> tagSearchResult = tagGraphService.findBooksAndTags(normalizedTag);
+        if (tagSearchResult.isEmpty()) {
+            return ResponseUtils.error(404, "标签不存在");
+        }
+
+        TagGraphService.TagSearchResult result = tagSearchResult.get();
+        List<BookDto> books = bookService.findByIds(result.bookIds());
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("selected_tag", normalizedTag);
+        response.put("related_tags", result.tagNames());
+        response.put("book_ids", result.bookIds());
+        response.put("total", books.size());
+        response.put("books", books);
+
+        return ResponseUtils.success(response, "获取成功");
     }
 
     // 添加图书（仅管理员）

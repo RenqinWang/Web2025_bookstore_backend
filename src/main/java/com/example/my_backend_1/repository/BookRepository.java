@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 @Repository
 public interface BookRepository extends JpaRepository<Book, Integer> {
     // 根据标题模糊搜索（只查询active状态的书籍）
@@ -22,6 +24,9 @@ public interface BookRepository extends JpaRepository<Book, Integer> {
 
     // 查询所有active状态的书籍
     Page<Book> findByStatus(Book.BookStatus status, Pageable pageable);
+
+        // 根据ID集合查询书籍
+        List<Book> findByIdIn(List<Integer> ids);
 
     // 复合查询：根据标题或作者及分类查询（只查询active状态的书籍）
     @Query("SELECT b FROM Book b WHERE " +

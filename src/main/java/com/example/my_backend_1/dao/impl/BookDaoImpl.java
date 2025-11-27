@@ -66,4 +66,12 @@ public class BookDaoImpl implements BookDao {
     public Page<Book> findByCategory(Category category, Pageable pageable) {
         return bookRepository.findByCategoryAndStatus(category, Book.BookStatus.ACTIVE, pageable);
     }
+
+    @Override
+    public List<Book> findByIds(List<Integer> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return bookRepository.findByIdIn(ids);
+    }
 } 

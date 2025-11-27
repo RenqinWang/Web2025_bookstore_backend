@@ -29,4 +29,7 @@ public interface BookService {
     
     // 检查书籍是否被指定用户收藏
     boolean isFavoriteByUser(Integer bookId, String username);
+
+    // 根据ID集合查询书籍
+    List<BookDto> findByIds(List<Integer> bookIds);
 } 

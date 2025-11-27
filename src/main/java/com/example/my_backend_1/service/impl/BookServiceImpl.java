@@ -20,7 +20,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -133,6 +135,27 @@ public class BookServiceImpl implements BookService {
         }
         
         return favoriteDao.existsByUserAndBook(userOpt.get(), bookOpt.get());
+    }
+
+    @Override
+    public List<BookDto> findByIds(List<Integer> bookIds) {
+        if (bookIds == null || bookIds.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Integer, Integer> order = new HashMap<>();
+        for (int i = 0; i < bookIds.size(); i++) {
+            order.putIfAbsent(bookIds.get(i), i);
+        }
+
+        List<Book> books = bookDao.findByIds(bookIds);
+
+        return books.stream()
+                .sorted((a, b) -> Integer.compare(
+                        order.getOrDefault(a.getId(), Integer.MAX_VALUE),
+                        order.getOrDefault(b.getId(), Integer.MAX_VALUE)))
+                .map(book -> convertToDto(book, checkFavoriteStatus(book)))
+                .collect(Collectors.toList());
     }
     
     // 辅助方法：检查当前用户是否收藏了指定书籍

@@ -26,4 +26,7 @@ public interface BookDao {
     
     // 根据分类查询active状态的书籍
     Page<Book> findByCategory(Category category, Pageable pageable);
+
+    // 根据ID集合查询书籍
+    List<Book> findByIds(List<Integer> ids);
 } 

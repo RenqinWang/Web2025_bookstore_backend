@@ -15,13 +15,24 @@ mcp = FastMCP("EBookStore")
 DB_CONFIG = {
     'host': os.getenv('DB_HOST', 'localhost'),
     'port': int(os.getenv('DB_PORT', 3306)),
-    'user': os.getenv('DB_USER', ''),
-    'password': os.getenv('DB_PASSWORD', ''),
+    'user': os.getenv('DB_USER', 'root'),
+    'password': os.getenv('DB_PASSWORD', '50316wrq'),
     'database': os.getenv('DB_NAME', 'my_backend_db_1'),
     'charset': 'utf8mb4',
     'cursorclass': pymysql.cursors.DictCursor
 }
 
+# --- 定义 n8n 会发送的额外参数，用于占位忽略 ---
+# 这样写是为了欺骗 Pydantic 验证通过，同时满足 FastMCP 不使用 kwargs 的要求
+IGNORE_PARAMS = {
+    "headers": "忽略 n8n 注入的 headers",
+    "params": "忽略 n8n 注入的 params",
+    "query": "忽略 n8n 注入的 query",
+    "body": "忽略 n8n 注入的 body",
+    "webhookUrl": "忽略 n8n 注入的 webhookUrl",
+    "executionMode": "忽略 n8n 注入的 executionMode",
+    "toolCallId": "忽略 n8n 注入的 toolCallId"
+}
 
 def get_db_connection():
     """创建并返回数据库连接"""
@@ -32,7 +43,6 @@ def get_db_connection():
         print(f"数据库连接失败: {e}")
         return None
 
-
 def format_book(book: Dict[str, Any]) -> Dict[str, Any]:
     """格式化书籍数据，将Decimal转换为float"""
     if book is None:
@@ -42,36 +52,40 @@ def format_book(book: Dict[str, Any]) -> Dict[str, Any]:
     if 'price' in formatted and isinstance(formatted['price'], Decimal):
         formatted['price'] = float(formatted['price'])
 
-    # 处理封面图片 URL（你的表使用 URL 而非 base64）
     if 'cover_url' in formatted:
         formatted['has_cover_image'] = bool(formatted.get('cover_url'))
 
-    # 将字符串状态映射为布尔值（ACTIVE -> True, DISABLED -> False）
     if 'status' in formatted:
         try:
             formatted['is_available'] = str(formatted.get('status')).upper() == 'ACTIVE'
         except Exception:
             formatted['is_available'] = False
-        # 不再返回原始 status 字段
         del formatted['status']
 
     return formatted
 
+# ================= 工具定义区 =================
 
 @mcp.tool()
-def get_all_books(limit: int = 50) -> List[Dict[str, Any]]:
+def get_all_books(
+    limit: int = 50, 
+    # 下面这些参数是为了兼容 n8n 的自动注入，实际逻辑中不使用
+    headers: dict = None,
+    params: dict = None,
+    query: dict = None,
+    body: dict = None,
+    webhookUrl: str = None,
+    executionMode: str = None,
+    toolCallId: str = None
+) -> List[Dict[str, Any]]:
     """
     获取所有书籍列表
-    
     Args:
         limit: 返回的最大书籍数量，默认50本
-        
-    Returns:
-        书籍列表
     """
     conn = get_db_connection()
     if not conn:
-        return {"error": "数据库连接失败"}
+        return [{"error": "数据库连接失败"}]
     
     try:
         with conn.cursor() as cursor:
@@ -87,26 +101,33 @@ def get_all_books(limit: int = 50) -> List[Dict[str, Any]]:
             books = cursor.fetchall()
             return [format_book(book) for book in books]
     except Exception as e:
-        return {"error": f"查询失败: {str(e)}"}
+        return [{"error": f"查询失败: {str(e)}"}]
     finally:
         conn.close()
 
 
 @mcp.tool()
-def search_books_by_title(title_query: str, limit: int = 20) -> List[Dict[str, Any]]:
+def search_books_by_title(
+    title_query: str, 
+    limit: int = 20,
+    # 兼容 n8n 参数
+    headers: dict = None,
+    params: dict = None,
+    query: dict = None,
+    body: dict = None,
+    webhookUrl: str = None,
+    executionMode: str = None,
+    toolCallId: str = None
+) -> List[Dict[str, Any]]:
     """
     按书名搜索书籍（支持模糊查询）
-    
     Args:
         title_query: 书名关键词
         limit: 返回的最大结果数量，默认20本
-        
-    Returns:
-        匹配的书籍列表
     """
     conn = get_db_connection()
     if not conn:
-        return {"error": "数据库连接失败"}
+        return [{"error": "数据库连接失败"}]
     
     try:
         with conn.cursor() as cursor:
@@ -122,26 +143,33 @@ def search_books_by_title(title_query: str, limit: int = 20) -> List[Dict[str, A
             books = cursor.fetchall()
             return [format_book(book) for book in books]
     except Exception as e:
-        return {"error": f"查询失败: {str(e)}"}
+        return [{"error": f"查询失败: {str(e)}"}]
     finally:
         conn.close()
 
 
 @mcp.tool()
-def search_books_by_author(author_query: str, limit: int = 20) -> List[Dict[str, Any]]:
+def search_books_by_author(
+    author_query: str, 
+    limit: int = 20,
+    # 兼容 n8n 参数
+    headers: dict = None,
+    params: dict = None,
+    query: dict = None,
+    body: dict = None,
+    webhookUrl: str = None,
+    executionMode: str = None,
+    toolCallId: str = None
+) -> List[Dict[str, Any]]:
     """
     按作者搜索书籍（支持模糊查询）
-    
     Args:
         author_query: 作者名关键词
         limit: 返回的最大结果数量，默认20本
-        
-    Returns:
-        匹配的书籍列表
     """
     conn = get_db_connection()
     if not conn:
-        return {"error": "数据库连接失败"}
+        return [{"error": "数据库连接失败"}]
     
     try:
         with conn.cursor() as cursor:
@@ -157,28 +185,31 @@ def search_books_by_author(author_query: str, limit: int = 20) -> List[Dict[str,
             books = cursor.fetchall()
             return [format_book(book) for book in books]
     except Exception as e:
-        return {"error": f"查询失败: {str(e)}"}
+        return [{"error": f"查询失败: {str(e)}"}]
     finally:
         conn.close()
 
 
-
-
-
 @mcp.tool()
-def get_top_selling_books(limit: int = 10) -> List[Dict[str, Any]]:
+def get_top_selling_books(
+    limit: int = 10,
+    # 兼容 n8n 参数
+    headers: dict = None,
+    params: dict = None,
+    query: dict = None,
+    body: dict = None,
+    webhookUrl: str = None,
+    executionMode: str = None,
+    toolCallId: str = None
+) -> List[Dict[str, Any]]:
     """
     获取销量最高的书籍
-    
     Args:
         limit: 返回的书籍数量，默认10本
-        
-    Returns:
-        销量排行榜
     """
     conn = get_db_connection()
     if not conn:
-        return {"error": "数据库连接失败"}
+        return [{"error": "数据库连接失败"}]
     
     try:
         with conn.cursor() as cursor:
@@ -194,12 +225,6 @@ def get_top_selling_books(limit: int = 10) -> List[Dict[str, Any]]:
             books = cursor.fetchall()
             return [format_book(book) for book in books]
     except Exception as e:
-        return {"error": f"查询失败: {str(e)}"}
+        return [{"error": f"查询失败: {str(e)}"}]
     finally:
         conn.close()
-
-
-
-
-
-

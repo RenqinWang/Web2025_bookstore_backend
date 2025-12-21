@@ -1,0 +1,50 @@
+# Book类型定义
+type Book {
+    id: Int!
+    title: String!
+    author: String!
+    price: Float!
+    coverUrl: String
+    description: String
+    rating: Float
+    category: Category!
+    favorite: Boolean!
+    stock: Int!
+    isbn: String
+    status: String!
+}
+
+# Category类型定义
+type Category {
+    id: Int!
+    name: String!
+    description: String
+}
+
+# 分页结果类型
+type BookPage {
+    content: [Book!]!
+    totalElements: Int!
+    totalPages: Int!
+    number: Int!
+    size: Int!
+    numberOfElements: Int!
+    first: Boolean!
+    last: Boolean!
+    empty: Boolean!
+}
+
+# 查询根类型
+type Query {
+    # 根据书名搜索书籍（支持模糊查询）
+    searchBooksByTitle(title: String!, page: Int = 0, size: Int = 10): BookPage!
+    
+    # 根据书名或作者搜索（复合查询）
+    searchBooks(query: String, categoryId: Int, page: Int = 0, size: Int = 10): BookPage!
+    
+    # 查询单本书籍
+    bookById(id: Int!): Book
+    
+    # 查询所有书籍
+    allBooks(page: Int = 0, size: Int = 10): BookPage!
+}

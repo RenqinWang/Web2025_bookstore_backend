@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  # 数据库服务
+  db:
+    image: mysql:9.3
+    container_name: mysql-db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: "50316wrq"
+      MYSQL_DATABASE: "my_backend_db_1"
+    ports:
+      - "3306:3306"
+    volumes:
+      # 1. 实现持久化：存放 MySQL 运行时的所有物理文件
+      - ./mysql_data:/var/lib/mysql
+      # 2. 实现初始化：容器第一次启动时自动导入你的旧数据
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    # 健康检查：每 5 秒检查一次 MySQL 是否真的能用了
+    healthcheck:
+      test: [ "CMD", "mysqladmin" ,"ping", "-h", "localhost", "-u", "root", "-p$MYSQL_ROOT_PASSWORD" ]
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # 后端应用服务
+  app:
+    build: .
+    container_name: my_backend_1
+    ports:
+      - "5173:5173"
+    depends_on:
+      db:
+        condition: service_healthy # 只有 db 健康了才启动 app
+    restart: on-failure # 如果 app 启动失败（比如 db 还没准备好），自动重启
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/my_backend_db_1?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true

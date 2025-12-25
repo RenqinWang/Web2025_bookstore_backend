@@ -1,0 +1,11 @@
+1. Structure and Interpretation of Computer Programs
+This influential computer science textbook teaches the principles of computer programming, including functional programming, data abstraction, and streams. It uses the Scheme programming language to explore the fundamental concepts of computation and how to manage complexity in large software systems.
+
+2. Introduction to Algorithms
+Commonly known as CLRS, this book provides a comprehensive introduction to the modern study of computer algorithms. It covers a broad range of algorithms in depth, yet makes their design and analysis accessible to all levels of readers. It is a standard reference for professionals and a widely used text in universities worldwide.
+
+3. Clean Code: A Handbook of Agile Software Craftsmanship
+Even bad code can function. But if code isn't clean, it can bring a development organization to its knees. This book presents the principles, patterns, and practices of writing clean code. It includes case studies of cleaning up code and a list of heuristics and "smells" harvested while writing the code.
+
+4. The Pragmatic Programmer
+This book transcends changing technologies and provides timeless advice for software developers. It covers topics ranging from personal responsibility and career development to architectural techniques for keeping your code flexible and easy to adapt and reuse. It is often cited as one of the most important books for professional growth in the industry.
